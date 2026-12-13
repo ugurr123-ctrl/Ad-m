@@ -1,0 +1,271 @@
+import { LanguageCode } from './types';
+
+export type StoreToastKey =
+  | 'healthSynced'
+  | 'healthEnableOne'
+  | 'healthMetricLinked'
+  | 'healthFileEmpty'
+  | 'healthFileImported'
+  | 'healthFileError'
+  | 'historicalImported'
+  | 'friendAdded'
+  | 'friendAccepted'
+  | 'cheerSent'
+  | 'challengeCreated'
+  | 'workoutSaved'
+  | 'workoutDeleted'
+  | 'calorieAdded'
+  | 'calorieDeleted'
+  | 'hrSaved'
+  | 'hrDeleted'
+  | 'sleepSaved'
+  | 'sleepDeleted'
+  | 'weightPlanStarted'
+  | 'weightPlanSessionDone'
+  | 'exportedJson'
+  | 'exportedCsv'
+  | 'importInvalid'
+  | 'importSuccess'
+  | 'importReadError';
+
+const STORE_TOASTS: Record<LanguageCode, Record<StoreToastKey, string>> = {
+  tr: {
+    healthSynced: 'Sağlık Uygulamasından eşitlendi: {items}.',
+    healthEnableOne: 'Eşitleme için Sağlık Erişimi izinlerinden en az birini açın.',
+    healthMetricLinked: '{metric} verisi Sağlık Uygulamasından bağlandı ve eşitlendi.',
+    healthFileEmpty: 'Dosyada adım, nabız veya uyku kaydı bulunamadı.',
+    healthFileImported: 'Sağlık dosyasından aktarıldı: {summary}',
+    healthFileError: 'Sağlık dosyası okunamadı. XML veya JSON formatı seçin.',
+    historicalImported: 'Sağlık verilerinden {steps} adım başarıyla içe aktarıldı.',
+    friendAdded: '{name} arkadaş listene eklendi.',
+    friendAccepted: 'Davetini kabul etti! Bugün {steps} adımda.',
+    cheerSent: 'Teşvik gönderildi!',
+    challengeCreated: 'Yeni kişisel zorluk başlatıldı.',
+    workoutSaved: '{type} kaydedildi (+{steps} adım).',
+    workoutDeleted: 'Antrenman kaydı silindi.',
+    calorieAdded: '{title} ({kcal} kcal) eklendi.',
+    calorieDeleted: 'Kalori kaydı silindi.',
+    hrSaved: 'Kalp ritmi kaydedildi: {bpm} bpm.',
+    hrDeleted: 'Nabız kaydı silindi.',
+    sleepSaved: 'Uyku kaydı eklendi: {hours} saat.',
+    sleepDeleted: 'Uyku kaydı silindi.',
+    weightPlanStarted: 'Kişisel kilo verme yürüyüş planın başlatıldı.',
+    weightPlanSessionDone: 'Yönlendirmeli seans tamamlandı!',
+    exportedJson: 'Verilerin JSON dosyası olarak dışa aktarıldı.',
+    exportedCsv: 'Son 30 günlük adım verin CSV (Excel) olarak indirildi.',
+    importInvalid: 'Geçersiz yedek dosyası formatı.',
+    importSuccess: 'Veriler başarıyla içe aktarıldı.',
+    importReadError: 'Dosya okunamadı. Lütfen geçerli bir JSON dosyası seçin.',
+  },
+  en: {
+    healthSynced: 'Synced from Health App: {items}.',
+    healthEnableOne: 'Enable at least one Health Access permission to sync.',
+    healthMetricLinked: '{metric} connected and synced from Health App.',
+    healthFileEmpty: 'No step, heart rate, or sleep records found in file.',
+    healthFileImported: 'Imported from Health file: {summary}',
+    healthFileError: 'Could not read Health file. Select an XML or JSON file.',
+    historicalImported: 'Successfully imported {steps} steps from Health data.',
+    friendAdded: '{name} was added to your friends list.',
+    friendAccepted: 'Accepted your invite! At {steps} steps today.',
+    cheerSent: 'Cheer sent!',
+    challengeCreated: 'New personal challenge started.',
+    workoutSaved: '{type} saved (+{steps} steps).',
+    workoutDeleted: 'Workout entry deleted.',
+    calorieAdded: '{title} ({kcal} kcal) added.',
+    calorieDeleted: 'Calorie entry deleted.',
+    hrSaved: 'Heart rate saved: {bpm} bpm.',
+    hrDeleted: 'Heart rate entry deleted.',
+    sleepSaved: 'Sleep entry added: {hours} hrs.',
+    sleepDeleted: 'Sleep entry deleted.',
+    weightPlanStarted: 'Your personal weight loss walking plan has started.',
+    weightPlanSessionDone: 'Guided session completed!',
+    exportedJson: 'Your data was exported as a JSON file.',
+    exportedCsv: 'Your 30-day step data was downloaded as CSV.',
+    importInvalid: 'Invalid backup file format.',
+    importSuccess: 'Data imported successfully.',
+    importReadError: 'Could not read file. Please choose a valid JSON file.',
+  },
+  de: {
+    healthSynced: 'Mit Gesundheits-App synchronisiert: {items}.',
+    healthEnableOne: 'Aktiviere mindestens eine Gesundheitsberechtigung zum Synchronisieren.',
+    healthMetricLinked: '{metric} mit Gesundheits-App verbunden und synchronisiert.',
+    healthFileEmpty: 'Keine Schritt-, Puls- oder Schlafdaten in der Datei gefunden.',
+    healthFileImported: 'Aus Gesundheitsdatei importiert: {summary}',
+    healthFileError: 'Datei konnte nicht gelesen werden. Wähle XML oder JSON.',
+    historicalImported: '{steps} Schritte erfolgreich aus Gesundheitsdaten importiert.',
+    friendAdded: '{name} wurde zu deinen Freunden hinzugefügt.',
+    friendAccepted: 'Einladung angenommen! Heute bei {steps} Schritten.',
+    cheerSent: 'Anfeuerung gesendet!',
+    challengeCreated: 'Neue persönliche Challenge gestartet.',
+    workoutSaved: '{type} gespeichert (+{steps} Schritte).',
+    workoutDeleted: 'Trainingseintrag gelöscht.',
+    calorieAdded: '{title} ({kcal} kcal) hinzugefügt.',
+    calorieDeleted: 'Kalorieneintrag gelöscht.',
+    hrSaved: 'Herzfrequenz gespeichert: {bpm} bpm.',
+    hrDeleted: 'Pulsmessung gelöscht.',
+    sleepSaved: 'Schlafeintrag hinzugefügt: {hours} Std.',
+    sleepDeleted: 'Schlafeintrag gelöscht.',
+    weightPlanStarted: 'Dein persönlicher Abnehm-Gehplan wurde gestartet.',
+    weightPlanSessionDone: 'Geführte Einheit abgeschlossen!',
+    exportedJson: 'Deine Daten wurden als JSON exportiert.',
+    exportedCsv: 'Deine 30-Tage-Schrittdaten wurden als CSV heruntergeladen.',
+    importInvalid: 'Ungültiges Backup-Dateiformat.',
+    importSuccess: 'Daten erfolgreich importiert.',
+    importReadError: 'Datei konnte nicht gelesen werden. Bitte gültige JSON-Datei wählen.',
+  },
+  fr: {
+    healthSynced: 'Synchronisé depuis l’app Santé : {items}.',
+    healthEnableOne: 'Activez au moins une autorisation Santé pour synchroniser.',
+    healthMetricLinked: '{metric} connecté et synchronisé depuis l’app Santé.',
+    healthFileEmpty: 'Aucun pas, pouls ou sommeil trouvé dans le fichier.',
+    healthFileImported: 'Importé depuis le fichier Santé : {summary}',
+    healthFileError: 'Impossible de lire le fichier. Choisissez XML ou JSON.',
+    historicalImported: '{steps} pas importés avec succès depuis Santé.',
+    friendAdded: '{name} a été ajouté à vos amis.',
+    friendAccepted: 'A accepté votre invitation ! À {steps} pas aujourd’hui.',
+    cheerSent: 'Encouragement envoyé !',
+    challengeCreated: 'Nouveau défi personnel lancé.',
+    workoutSaved: '{type} enregistré (+{steps} pas).',
+    workoutDeleted: 'Séance supprimée.',
+    calorieAdded: '{title} ({kcal} kcal) ajouté.',
+    calorieDeleted: 'Entrée calorique supprimée.',
+    hrSaved: 'Fréquence cardiaque enregistrée : {bpm} bpm.',
+    hrDeleted: 'Mesure cardiaque supprimée.',
+    sleepSaved: 'Sommeil enregistré : {hours} h.',
+    sleepDeleted: 'Entrée de sommeil supprimée.',
+    weightPlanStarted: 'Votre plan de marche perte de poids a commencé.',
+    weightPlanSessionDone: 'Séance guidée terminée !',
+    exportedJson: 'Vos données ont été exportées en JSON.',
+    exportedCsv: 'Vos 30 derniers jours ont été téléchargés en CSV.',
+    importInvalid: 'Format de sauvegarde invalide.',
+    importSuccess: 'Données importées avec succès.',
+    importReadError: 'Impossible de lire le fichier. Choisissez un fichier JSON valide.',
+  },
+  es: {
+    healthSynced: 'Sincronizado desde la app Salud: {items}.',
+    healthEnableOne: 'Activa al menos un permiso de Salud para sincronizar.',
+    healthMetricLinked: '{metric} conectado y sincronizado desde la app Salud.',
+    healthFileEmpty: 'No se encontraron pasos, pulso ni sueño en el archivo.',
+    healthFileImported: 'Importado desde archivo de Salud: {summary}',
+    healthFileError: 'No se pudo leer el archivo. Elige XML o JSON.',
+    historicalImported: 'Se importaron {steps} pasos desde datos de Salud.',
+    friendAdded: '{name} se añadió a tu lista de amigos.',
+    friendAccepted: '¡Aceptó tu invitación! Lleva {steps} pasos hoy.',
+    cheerSent: '¡Ánimo enviado!',
+    challengeCreated: 'Nuevo reto personal iniciado.',
+    workoutSaved: '{type} guardado (+{steps} pasos).',
+    workoutDeleted: 'Entrenamiento eliminado.',
+    calorieAdded: '{title} ({kcal} kcal) añadido.',
+    calorieDeleted: 'Registro de calorías eliminado.',
+    hrSaved: 'Frecuencia cardíaca guardada: {bpm} bpm.',
+    hrDeleted: 'Registro de pulso eliminado.',
+    sleepSaved: 'Registro de sueño añadido: {hours} h.',
+    sleepDeleted: 'Registro de sueño eliminado.',
+    weightPlanStarted: 'Tu plan personal para bajar de peso ha comenzado.',
+    weightPlanSessionDone: '¡Sesión guiada completada!',
+    exportedJson: 'Tus datos se exportaron como archivo JSON.',
+    exportedCsv: 'Tus datos de pasos de 30 días se descargaron en CSV.',
+    importInvalid: 'Formato de archivo de respaldo no válido.',
+    importSuccess: 'Datos importados correctamente.',
+    importReadError: 'No se pudo leer el archivo. Elige un JSON válido.',
+  },
+  it: {
+    healthSynced: 'Sincronizzato dall’app Salute: {items}.',
+    healthEnableOne: 'Attiva almeno un permesso Salute per sincronizzare.',
+    healthMetricLinked: '{metric} collegato e sincronizzato dall’app Salute.',
+    healthFileEmpty: 'Nessun passo, battito o sonno trovato nel file.',
+    healthFileImported: 'Importato dal file Salute: {summary}',
+    healthFileError: 'Impossibile leggere il file. Seleziona XML o JSON.',
+    historicalImported: '{steps} passi importati con successo dai dati Salute.',
+    friendAdded: '{name} aggiunto agli amici.',
+    friendAccepted: 'Ha accettato l’invito! Oggi a {steps} passi.',
+    cheerSent: 'Incoraggiamento inviato!',
+    challengeCreated: 'Nuova sfida personale avviata.',
+    workoutSaved: '{type} salvato (+{steps} passi).',
+    workoutDeleted: 'Allenamento eliminato.',
+    calorieAdded: '{title} ({kcal} kcal) aggiunto.',
+    calorieDeleted: 'Voce calorie eliminata.',
+    hrSaved: 'Frequenza cardiaca salvata: {bpm} bpm.',
+    hrDeleted: 'Voce battito eliminata.',
+    sleepSaved: 'Sonno salvato: {hours} ore.',
+    sleepDeleted: 'Voce sonno eliminata.',
+    weightPlanStarted: 'Il tuo piano personale di camminata è iniziato.',
+    weightPlanSessionDone: 'Sessione guidata completata!',
+    exportedJson: 'I tuoi dati sono stati esportati in JSON.',
+    exportedCsv: 'I tuoi dati degli ultimi 30 giorni sono stati scaricati in CSV.',
+    importInvalid: 'Formato file di backup non valido.',
+    importSuccess: 'Dati importati con successo.',
+    importReadError: 'Impossibile leggere il file. Seleziona un JSON valido.',
+  },
+  ru: {
+    healthSynced: 'Синхронизировано из приложения Здоровье: {items}.',
+    healthEnableOne: 'Включите хотя бы одно разрешение Здоровья для синхронизации.',
+    healthMetricLinked: '{metric} подключено и синхронизировано из Здоровья.',
+    healthFileEmpty: 'В файле не найдены записи шагов, пульса или сна.',
+    healthFileImported: 'Импортировано из файла Здоровья: {summary}',
+    healthFileError: 'Не удалось прочитать файл. Выберите XML или JSON.',
+    historicalImported: 'Успешно импортировано {steps} шагов из данных Здоровья.',
+    friendAdded: '{name} добавлен(а) в список друзей.',
+    friendAccepted: 'Принял(а) приглашение! Сегодня {steps} шагов.',
+    cheerSent: 'Поддержка отправлена!',
+    challengeCreated: 'Новый личный вызов начат.',
+    workoutSaved: '{type} сохранено (+{steps} шагов).',
+    workoutDeleted: 'Тренировка удалена.',
+    calorieAdded: '{title} ({kcal} ккал) добавлено.',
+    calorieDeleted: 'Запись калорий удалена.',
+    hrSaved: 'Пульс сохранён: {bpm} уд/мин.',
+    hrDeleted: 'Запись пульса удалена.',
+    sleepSaved: 'Сон добавлен: {hours} ч.',
+    sleepDeleted: 'Запись сна удалена.',
+    weightPlanStarted: 'Ваш личный план ходьбы для похудения запущен.',
+    weightPlanSessionDone: 'Тренировка по плану завершена!',
+    exportedJson: 'Данные экспортированы в файл JSON.',
+    exportedCsv: 'Данные о шагах за 30 дней скачаны в CSV.',
+    importInvalid: 'Неверный формат файла резервной копии.',
+    importSuccess: 'Данные успешно импортированы.',
+    importReadError: 'Не удалось прочитать файл. Выберите корректный JSON.',
+  },
+  ar: {
+    healthSynced: 'تمت المزامنة من تطبيق الصحة: {items}.',
+    healthEnableOne: 'فعّل إذناً واحداً على الأقل للوصول إلى الصحة للمزامنة.',
+    healthMetricLinked: 'تم ربط بيانات {metric} ومزامنتها من تطبيق الصحة.',
+    healthFileEmpty: 'لم يتم العثور على خطوات أو نبض أو نوم في الملف.',
+    healthFileImported: 'تم الاستيراد من ملف الصحة: {summary}',
+    healthFileError: 'تعذّر قراءة ملف الصحة. اختر صيغة XML أو JSON.',
+    historicalImported: 'تم استيراد {steps} خطوة من بيانات الصحة بنجاح.',
+    friendAdded: 'تمت إضافة {name} إلى قائمة أصدقائك.',
+    friendAccepted: 'قبل دعوتك! وصل اليوم إلى {steps} خطوة.',
+    cheerSent: 'تم إرسال التشجيع!',
+    challengeCreated: 'بدأ تحدٍ شخصي جديد.',
+    workoutSaved: 'تم حفظ {type} (+{steps} خطوة).',
+    workoutDeleted: 'تم حذف سجل التمرين.',
+    calorieAdded: 'تمت إضافة {title} ({kcal} سعرة).',
+    calorieDeleted: 'تم حذف سجل السعرات.',
+    hrSaved: 'تم حفظ نبض القلب: {bpm} نبضة/د.',
+    hrDeleted: 'تم حذف سجل النبض.',
+    sleepSaved: 'تمت إضافة سجل النوم: {hours} ساعة.',
+    sleepDeleted: 'تم حذف سجل النوم.',
+    weightPlanStarted: 'بدأت خطة المشي الشخصية لإنقاص الوزن.',
+    weightPlanSessionDone: 'اكتملت الجلسة الموجّهة!',
+    exportedJson: 'تم تصدير بياناتك كملف JSON.',
+    exportedCsv: 'تم تنزيل بيانات 30 يوماً بصيغة CSV.',
+    importInvalid: 'تنسيق ملف النسخة الاحتياطية غير صالح.',
+    importSuccess: 'تم استيراد البيانات بنجاح.',
+    importReadError: 'تعذّر قراءة الملف. يرجى اختيار ملف JSON صالح.',
+  },
+};
+
+export function translateStoreToast(
+  lang: LanguageCode,
+  key: StoreToastKey,
+  params?: Record<string, string | number>
+): string {
+  const dict = STORE_TOASTS[lang] ?? STORE_TOASTS.tr;
+  let template = dict[key] ?? STORE_TOASTS.tr[key];
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      template = template.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return template;
+}
