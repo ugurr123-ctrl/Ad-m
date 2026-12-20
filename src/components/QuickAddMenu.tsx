@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Camera,
   Bluetooth,
   ClipboardCheck,
   Heart,
@@ -24,7 +25,10 @@ import {
   translateSleepQuality,
   translateWorkoutType,
 } from '../i18n';
-import { QuickActionType } from '../types';
+import { QuickActionType, type WorkoutEntry } from '../types';
+import { RunStoryCard } from './RunStoryCard';
+import { RunRouteMap } from './RunRouteMap';
+import { activeCalories, displayedPace, localDate, routeSample, type RoutePoint } from '../workout/metrics';
 
 interface QuickAddMenuProps {
   open: boolean;
@@ -190,13 +194,25 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     'Yürüyüş'
   );
   const [workoutMin, setWorkoutMin] = useState(25);
-  const [workoutDay, setWorkoutDay] = useState(5);
+  const [workoutDate, setWorkoutDate] = useState(() => localDate(new Date()));
+  const [manualKm, setManualKm] = useState('');
+  const [calorieKg, setCalorieKg] = useState('');
   const [liveRunning, setLiveRunning] = useState(false);
   const [liveSeconds, setLiveSeconds] = useState(0);
-  const [liveSteps, setLiveSteps] = useState(0);
-  const [gpsStatus, setGpsStatus] = useState<'idle' | 'active' | 'fallback'>('idle');
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'active' | 'fallback' | 'searching'>('idle');
+  const [route, setRoute] = useState<RoutePoint[]>([]);
   const [gpsDistanceM, setGpsDistanceM] = useState(0);
-  const lastCoordsRef = useRef<{ lat: number; lon: number } | null>(null);
+  const [selected, setSelected] = useState<WorkoutEntry | null>(null);
+  const [story, setStory] = useState<WorkoutEntry | null>(null);
+  const pointsRef = useRef<RoutePoint[]>([]);
+  const metersRef = useRef(0);
+  const segmentRef = useRef(0);
+  const timeRef = useRef({ activeMs:0, startedAt:0, running:false });
+  const finishLocked = useRef(false);
+  const workoutOpen = useRef(false);
+  workoutOpen.current = action === 'workout';
+  const tr = lang === 'tr';
+  const l = (turkish:string, english:string) => tr ? turkish : english;
 
   // Sleep
   const [sleepHours, setSleepHours] = useState(7.5);
@@ -231,10 +247,15 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
   const [goalSteps, setGoalSteps] = useState(state.profile.dailyStepGoal);
 
   useEffect(() => {
-    if (!action) {
+    if (action !== 'workout' && timeRef.current.running) {
+      const workout = timeRef.current;
+      workout.activeMs += performance.now() - workout.startedAt;
+      workout.running = false;
+      segmentRef.current += 1;
+      setLiveSeconds(Math.floor(workout.activeMs / 1000));
       setLiveRunning(false);
-      return;
     }
+    if (!action) return;
     setWeightKg(state.profile.weightKg);
     setHeightCm(state.profile.heightCm);
     setGoalSteps(state.profile.dailyStepGoal);
@@ -265,60 +286,45 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     state.weightPlan.weeklyPaceKg,
   ]);
 
+  const elapsed = () => {
+    const x=timeRef.current;
+    return Math.floor((x.activeMs+(x.running?performance.now()-x.startedAt:0))/1000);
+  };
+
   useEffect(() => {
     if (!liveRunning || action !== 'workout') return;
-
-    const stepRatePerSec =
-      workoutType === 'Koşu'
-        ? 2.6
-        : workoutType === 'Doğa Yürüyüşü'
-        ? 1.9
-        : workoutType === 'Bisiklet'
-        ? 1.1
-        : 1.8;
-
-    const timer = setInterval(() => {
-      setLiveSeconds((s) => s + 1);
-      setLiveSteps((st) => st + Math.round(stepRatePerSec + (Math.random() - 0.3)));
-    }, 1000);
-
+    const timer = window.setInterval(() => setLiveSeconds(elapsed()),250);
     let watchId: number | null = null;
-    if ('geolocation' in navigator) {
+    let cancelled=false;
+    const startWall=Date.now();
+    const onVisibility=()=>{if(document.hidden)segmentRef.current+=1;};
+    document.addEventListener('visibilitychange',onVisibility);
+    setGpsStatus('searching');
+    if (window.isSecureContext && navigator.geolocation) {
       try {
-        watchId = navigator.geolocation.watchPosition(
-          (pos) => {
-            setGpsStatus('active');
-            const { latitude, longitude } = pos.coords;
-            if (lastCoordsRef.current) {
-              const dLat = (latitude - lastCoordsRef.current.lat) * 111320;
-              const dLon =
-                (longitude - lastCoordsRef.current.lon) *
-                111320 *
-                Math.cos((latitude * Math.PI) / 180);
-              const dist = Math.sqrt(dLat * dLat + dLon * dLon);
-              if (dist > 2 && dist < 80) {
-                setGpsDistanceM((d) => d + Math.round(dist));
-              }
-            }
-            lastCoordsRef.current = { lat: latitude, lon: longitude };
-          },
-          () => setGpsStatus('fallback'),
-          { enableHighAccuracy: true, maximumAge: 3000 }
-        );
-      } catch {
-        setGpsStatus('fallback');
-      }
-    } else {
-      setGpsStatus('fallback');
-    }
+        watchId=navigator.geolocation.watchPosition(pos=>{
+          if(cancelled || document.hidden || !workoutOpen.current || !timeRef.current.running || pos.timestamp < startWall-1000) return;
+          const previous=pointsRef.current.at(-1);
+          const hit=routeSample(previous,{lat:pos.coords.latitude,lon:pos.coords.longitude,accuracy:pos.coords.accuracy,at:pos.timestamp,segment:segmentRef.current},workoutType);
+          if(!hit || pointsRef.current.length>=6000)return;
+          segmentRef.current=hit.point.segment;
+          pointsRef.current=[...pointsRef.current,hit.point];
+          metersRef.current+=hit.meters;
+          setGpsStatus('active');
+          setRoute(pointsRef.current);
+          setGpsDistanceM(metersRef.current);
+        },()=>{if(!cancelled){segmentRef.current+=1;setGpsStatus('fallback');}}, {enableHighAccuracy:true,maximumAge:0,timeout:15000});
+      } catch { setGpsStatus('fallback'); }
+    } else setGpsStatus('fallback');
+    return ()=>{cancelled=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',onVisibility);if(watchId!==null)navigator.geolocation.clearWatch(watchId);};
+  },[liveRunning, action, workoutType]);
 
-    return () => {
-      clearInterval(timer);
-      if (watchId !== null && 'geolocation' in navigator) {
-        navigator.geolocation.clearWatch(watchId);
-      }
-    };
-  }, [liveRunning, action, workoutType]);
+  const toggleRun = () => {
+    const x=timeRef.current;
+    if(x.running){x.activeMs+=performance.now()-x.startedAt;x.running=false;segmentRef.current+=1;setLiveSeconds(elapsed());}
+    else {x.startedAt=performance.now(); x.running=true;setSelected(null);setStory(null);finishLocked.current=false;}
+    setLiveRunning(x.running);
+  };
 
   const syncSleepDuration = (nextBed: string, nextWake: string) => {
     const [bh, bm] = nextBed.split(':').map(Number);
@@ -453,25 +459,30 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     editGoal: t('qa.editGoal'),
   };
 
-  const liveDistanceM = Math.max(gpsDistanceM, Math.round(liveSteps * 0.68));
-  const liveKcal = Math.max(1, Math.round(liveSteps * 0.045));
+  const liveDistanceM = Math.round(gpsDistanceM);
+  const liveKcal = activeCalories(workoutType,liveSeconds,liveDistanceM,Number(calorieKg));
+  const unitM = state.settings.unitSystem === 'imperial' ? 1609.344 : 1000;
+  const unit = unitM===1000?'km':tr?'mil':'mi';
 
   const handleFinishLiveWorkout = () => {
+    const durationSec=elapsed();
+    if(finishLocked.current || durationSec < 1)return;
+    finishLocked.current=true;
+    timeRef.current={activeMs:0,startedAt:0,running:false};
     setLiveRunning(false);
-    const stepsToSave = Math.max(12, liveSteps);
-    addWorkout({
-      type: workoutType,
-      dateDay: 5,
-      durationMin: Math.max(1, Math.round(liveSeconds / 60)),
-      distanceM: Math.max(10, liveDistanceM),
-      calories: liveKcal,
-      steps: stepsToSave,
-      timeLabel: new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
-    });
-    setLiveSeconds(0);
-    setLiveSteps(0);
-    setGpsDistanceM(0);
-    onClose();
+    const date=new Date();
+    const distanceM=Math.round(metersRef.current);
+    const energy=activeCalories(workoutType,durationSec,distanceM,Number(calorieKg));
+    const workout:WorkoutEntry={id:'wk-'+(crypto.randomUUID?.()??Date.now().toString()),type:workoutType,dateDay:date.getDate(),dateISO:localDate(date),
+      durationMin:Math.max(1,Math.round(durationSec/60)),durationSec,distanceM,
+      distanceSource:pointsRef.current.length>=2?'gps':'none', route:pointsRef.current,
+      calories:energy??0,caloriesEstimated:energy!==null,steps:0,timeLabel:date.toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})};
+    addWorkout(workout);
+    setSelected(workout);
+    setStory(null);
+    setLiveSeconds(0); setGpsStatus('idle'); setGpsDistanceM(0); setRoute([]);
+    pointsRef.current=[]; metersRef.current=0; segmentRef.current=0;
+    // Clear the gate only when a fresh run is explicitly started.
   };
 
   return (
@@ -480,7 +491,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
       onClick={onClose}
     >
       <div
-        className="surface-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-6 space-y-5 max-h-[90vh] overflow-y-auto"
+        className="surface-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 space-y-5 max-h-[90dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -617,7 +628,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
               </button>
               <button
                 type="button"
-                onClick={() => setWorkoutMode('manual')}
+                disabled={liveRunning || timeRef.current.activeMs>0} onClick={() => setWorkoutMode('manual')}
                 className={`min-h-[36px] rounded-lg text-xs font-semibold transition-colors ${
                   workoutMode === 'manual'
                     ? 'bg-[var(--bg-surface-solid)] text-[var(--text-primary)] shadow-xs'
@@ -633,7 +644,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                 <button
                   key={wt}
                   type="button"
-                  onClick={() => setWorkoutType(wt)}
+                  disabled={liveRunning || timeRef.current.activeMs>0} onClick={() => setWorkoutType(wt)}
                   className={`min-h-[42px] rounded-xl text-xs font-semibold border transition-colors ${
                     workoutType === wt
                       ? 'border-transparent'
@@ -656,11 +667,9 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                   <p className="text-xs text-[var(--text-muted)] flex items-center justify-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                     <span>
-                      {gpsStatus === 'active'
-                        ? t('qa.gpsActive')
-                        : liveRunning
-                        ? t('qa.sensorActive')
-                        : t('qa.readyToStart')}
+                      {!liveRunning && timeRef.current.activeMs > 0 ? l('Antrenman duraklatıldı','Workout paused') : gpsStatus === 'active' ? l('GPS konumu alındı','GPS position acquired') : gpsStatus === 'fallback'
+                        ? l('GPS yok; uydurma mesafe eklenmez','GPS unavailable; no invented distance')
+                        : liveRunning ? l('GPS sinyali bekleniyor','Waiting for GPS') : t('qa.readyToStart')}
                     </span>
                   </p>
                   <p className="font-mono-num text-5xl font-bold tracking-tight">
@@ -668,28 +677,33 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                   </p>
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border-hairline)]">
                     <div>
-                      <p className="font-mono-num text-base font-bold">{formatNum(liveSteps)}</p>
-                      <p className="text-[11px] text-[var(--text-muted)]">{t('nav.stepsCap')}</p>
+                      <p className="font-mono-num text-base font-bold">{displayedPace(liveDistanceM,liveSeconds,unitM)}</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">{l('Tempo','Pace')} /{unit}</p>
                     </div>
                     <div>
                       <p className="font-mono-num text-base font-bold">
-                        {formatNum(liveDistanceM)} m
+                        {liveDistanceM ? (liveDistanceM/unitM).toLocaleString(locale,{maximumFractionDigits:2}) : '—'} {unit}
                       </p>
                       <p className="text-[11px] text-[var(--text-muted)]">
                         {t('ins.metricDistance')}
                       </p>
                     </div>
                     <div>
-                      <p className="font-mono-num text-base font-bold">{liveKcal}</p>
-                      <p className="text-[11px] text-[var(--text-muted)]">kcal</p>
+                      <p className="font-mono-num text-base font-bold">{liveKcal===null?'—':liveKcal}</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">{l('Tahmini aktif kcal','Estimated active kcal')}</p>
                     </div>
                   </div>
                 </div>
 
+                {!!route.length && <RunRouteMap points={route} locale={locale} />}
+                <p className="text-xs text-[var(--text-muted)]">{l('Web sürümünde rota için ekranı açık tut. Konum izin vermeden başkalarıyla paylaşılmaz.','Keep this screen open for route tracking in the web app. Your location is not shared automatically.')}</p>
+                <label className="block text-xs font-semibold">{l('Kalori tahmini için kilo (kg, isteğe bağlı)','Weight for calorie estimate (kg, optional)')}
+                  <input type="number" min={25} max={300} step="0.1" inputMode="decimal" value={calorieKg} onChange={e=>setCalorieKg(e.target.value)} className="mt-1 block w-full rounded-xl p-2 surface-subtle" />
+                </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => setLiveRunning((r) => !r)}
+                    onClick={toggleRun}
                     className="min-h-[48px] rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
                     style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
                   >
@@ -697,7 +711,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                     <span>
                       {liveRunning
                         ? t('qa.pause')
-                        : liveSeconds > 0
+                        : timeRef.current.activeMs > 0
                         ? t('qa.resume')
                         : t('qa.startBtn')}
                     </span>
@@ -718,30 +732,19 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                 className="space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const stepsPerMin =
-                    workoutType === 'Koşu'
-                      ? 155
-                      : workoutType === 'Doğa Yürüyüşü'
-                      ? 115
-                      : workoutType === 'Bisiklet'
-                      ? 65
-                      : 108;
-                  const steps = workoutMin * stepsPerMin;
-                  const distanceM = Math.round(steps * 0.68);
-                  const calories = Math.round(workoutMin * (workoutType === 'Koşu' ? 9.5 : 4.8));
-                  addWorkout({
-                    type: workoutType,
-                    dateDay: workoutDay,
-                    durationMin: workoutMin,
-                    distanceM,
-                    calories,
-                    steps,
-                    timeLabel: new Date().toLocaleTimeString(locale, {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    }),
-                  });
-                  onClose();
+                  if(!workoutDate || workoutDate>localDate(new Date()))return;
+                  const meters=Math.round(Number(manualKm)*unitM);
+                  if(!Number.isFinite(meters)||meters<0||meters>300000)return;
+                  const date=new Date(workoutDate+'T12:00:00');
+                  const energy=activeCalories(workoutType,workoutMin*60,meters,Number(calorieKg));
+                  const workout: WorkoutEntry = {id:'wk-'+(crypto.randomUUID?.()??Date.now().toString()),type:workoutType,dateDay:date.getDate(),dateISO:workoutDate,durationMin:workoutMin,
+                    durationSec:workoutMin*60,distanceM:meters,distanceSource:meters?'manual':'none',
+                    calories:energy??0,caloriesEstimated:energy!==null,steps:0,timeLabel:new Date().toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})};
+                  addWorkout(workout);
+                  setSelected(workout);
+                  setStory(null);
+                  setWorkoutMode('live');
+                  setManualKm('');
                 }}
               >
                 <div className="space-y-1.5">
@@ -762,23 +765,15 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs font-semibold">
-                    <span className="text-[var(--text-secondary)]">{t('qa.decDay')}</span>
-                    <span className="font-mono-num">
-                      {workoutDay} {t('home.decFull')} 2026
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={31}
-                    value={workoutDay}
-                    onChange={(e) => setWorkoutDay(Number(e.target.value))}
-                    className="w-full accent-[var(--accent)]"
-                  />
-                </div>
-
+                <label className="block text-xs font-semibold">{l('Antrenman tarihi','Workout date')}
+                  <input required type="date" max={localDate(new Date())} value={workoutDate} onChange={e=>setWorkoutDate(e.target.value)} className="mt-1 block w-full rounded-xl p-2 surface-subtle" />
+                </label>
+                <label className="block text-xs font-semibold">{l('Mesafe (isteğe bağlı)','Distance (optional)')} ({unit})
+                  <input type="number" min="0" max={300000/unitM} step="any" inputMode="decimal" value={manualKm} onChange={e=>setManualKm(e.target.value)} className="mt-1 block w-full rounded-xl p-2 surface-subtle" />
+                </label>
+                <label className="block text-xs font-semibold">{l('Kilo (kg, isteğe bağlı)','Weight (kg, optional)')}
+                  <input type="number" min={25} max={300} step="0.1" inputMode="decimal" value={calorieKg} onChange={e=>setCalorieKg(e.target.value)} className="mt-1 block w-full rounded-xl p-2 surface-subtle" />
+                </label>
                 <button
                   type="submit"
                   className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
@@ -789,6 +784,13 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
               </form>
             )}
 
+            {selected && <section className="rounded-2xl border p-3 space-y-2" aria-label={l('Antrenman özeti','Workout summary')}>
+              <h4 className="font-bold">{l('Antrenman özeti','Workout summary')}</h4>
+              <p className="text-sm">{formatTimer(selected.durationSec??selected.durationMin*60)} · {selected.distanceM?(selected.distanceM/unitM).toLocaleString(locale,{maximumFractionDigits:2})+' '+unit:l('Mesafe kaydedilmedi','No recorded distance')}{selected.caloriesEstimated?' · ≈'+selected.calories+' kcal':''}</p>
+              {!!selected.route?.length && <RunRouteMap points={selected.route} locale={locale} />}
+              <button type="button" onClick={()=>setStory(selected)} className="rounded-xl surface-subtle px-3 py-2 text-sm font-semibold"><Camera size={16} className="mr-2 inline"/>{l('Koşu fotoğrafı oluştur','Create workout photo')}</button>
+            </section>}
+            {story && <RunStoryCard distanceM={story.distanceM} durationSec={story.durationSec??story.durationMin*60} activity={translateWorkoutType(lang,story.type)} unitSystem={state.settings.unitSystem} locale={locale} onClose={()=>setStory(null)} />}
             {state.workouts.length > 0 && (
               <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
                 <p className="text-xs font-semibold text-[var(--text-muted)]">
@@ -800,16 +802,17 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                     className="flex items-center justify-between gap-2 text-xs py-1.5 px-3 rounded-xl surface-subtle"
                   >
                     <span className="font-medium truncate">
-                      {translateWorkoutType(lang, w.type)} · {w.dateDay} {t('home.decShort')} (
+                      {translateWorkoutType(lang, w.type)} · {w.dateISO ? new Date(w.dateISO+'T12:00:00').toLocaleDateString(locale) : w.dateDay+' '+t('home.decShort')} (
                       {w.durationMin} {t('nav.minShort')})
                     </span>
                     <div className="flex items-center gap-2 shrink-0">
+                      <button type="button" onClick={()=>{setSelected(w);setStory(null);}} className="p-1 font-bold" aria-label={l('Antrenmanı aç','Open workout')}><MapPin size={14}/></button>
                       <span className="font-mono-num font-bold">
-                        {formatNum(w.steps)} {t('nav.stepUnit')}
+                        {w.distanceM ? (w.distanceM/unitM).toLocaleString(locale,{maximumFractionDigits:2})+' '+unit : '—'}
                       </span>
                       <button
                         type="button"
-                        onClick={() => removeWorkout(w.id)}
+                        aria-label={l('Antrenmanı sil','Delete workout')} onClick={() => {removeWorkout(w.id);if(selected?.id===w.id)setSelected(null);if(story?.id===w.id)setStory(null);}}
                         className="p-1 text-[var(--text-muted)] hover:text-rose-500"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

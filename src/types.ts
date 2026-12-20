@@ -1,3 +1,4 @@
+import type { RoutePoint } from './workout/metrics';
 import type { LanguageCode } from './i18n/types';
 export type { LanguageCode };
 
@@ -65,7 +66,12 @@ export interface ChallengeItem {
 export interface WorkoutEntry {
   id: string;
   type: 'Yürüyüş' | 'Koşu' | 'Doğa Yürüyüşü' | 'Bisiklet';
-  dateDay: number; // Day in December 2026
+  dateDay: number; // Legacy date fallback
+  dateISO?: string;
+  durationSec?: number;
+  route?: RoutePoint[];
+  distanceSource?: 'gps' | 'manual' | 'none';
+  caloriesEstimated?: boolean;
   durationMin: number;
   distanceM: number;
   calories: number;

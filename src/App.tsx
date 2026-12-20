@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   BarChart3,
   Compass,
@@ -28,6 +28,7 @@ const AppShell: React.FC = () => {
   const [activeAction, setActiveAction] = useState<QuickActionType>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const closeAction=useCallback(()=>setActiveAction(null),[]);
 
   const unreadCount = state.messages.filter((m) => m.unread).length;
 
@@ -212,7 +213,7 @@ const AppShell: React.FC = () => {
       {/* Mobile Bottom Navigation Bar + Quick-Add + Trigger */}
       <nav
         aria-label="Alt gezinme"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-3 pt-2 pointer-events-none"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
       >
         <div className="max-w-md mx-auto flex items-center gap-2.5 pointer-events-auto">
           <div className="flex-1 h-16 rounded-2xl bg-[var(--bg-surface)]/92 backdrop-blur-md border border-[var(--border-hairline)] shadow-lg grid grid-cols-4 items-center px-1">
@@ -265,7 +266,7 @@ const AppShell: React.FC = () => {
         onSelect={(a) => setActiveAction(a)}
       />
 
-      <ActionModal action={activeAction} onClose={() => setActiveAction(null)} />
+      <ActionModal action={activeAction} onClose={closeAction} />
 
       <ShareCardStudio open={shareOpen} onClose={() => setShareOpen(false)} />
 

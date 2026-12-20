@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Award,
@@ -9,7 +9,6 @@ import {
   Layers,
   MapPin,
   Moon,
-  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -33,6 +32,7 @@ import {
   translateWorkoutType,
 } from '../i18n';
 import { MainTab, PeriodTab, QuickActionType } from '../types';
+import { localDate } from '../workout/metrics';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StepDial } from './StepDial';
 
@@ -377,54 +377,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const {
     state,
     lang,
+    locale,
     t,
     formatNum,
-    addSteps,
     completeWeightPlanSession,
     syncFromHealthApp,
     enableHealthMetricAndSync,
   } = useApp();
   const [period, setPeriod] = useState<PeriodTab>('G');
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6);
-  const [selectedCalDay, setSelectedCalDay] = useState<number>(5);
-  const [isLiveWalk, setIsLiveWalk] = useState(false);
-
-  const addStepsRef = useRef(addSteps);
-  addStepsRef.current = addSteps;
-
-  // Live pedometer: listens to real DeviceMotion accelerometer peaks + smooth cadence fallback
-  useEffect(() => {
-    if (!isLiveWalk) return;
-    let lastPeak = 0;
-    let sensorTriggered = false;
-
-    const handleMotion = (e: DeviceMotionEvent) => {
-      const acc = e.accelerationIncludingGravity;
-      if (!acc || (acc.x === null && acc.y === null && acc.z === null)) return;
-      const mag = Math.sqrt((acc.x || 0) ** 2 + (acc.y || 0) ** 2 + (acc.z || 0) ** 2);
-      const now = Date.now();
-      if (mag > 12.2 && now - lastPeak > 380) {
-        lastPeak = now;
-        sensorTriggered = true;
-        addStepsRef.current(1, 0);
-      }
-    };
-
-    window.addEventListener('devicemotion', handleMotion);
-
-    const interval = setInterval(() => {
-      if (!sensorTriggered) {
-        const inc = Math.floor(2 + Math.random() * 4);
-        addStepsRef.current(inc, Math.random() > 0.93 ? 1 : 0);
-      }
-      sensorTriggered = false;
-    }, 950);
-
-    return () => {
-      window.removeEventListener('devicemotion', handleMotion);
-      clearInterval(interval);
-    };
-  }, [isLiveWalk]);
+  const currentDate=new Date();
+  const year=currentDate.getFullYear(), month=currentDate.getMonth();
+  const monthLabel=currentDate.toLocaleDateString(locale,{month:'long',year:'numeric'});
+  const [selectedCalDay, setSelectedCalDay] = useState(() => currentDate.getDate());
+  const matchWorkoutDay=(workout:{dateISO?:string;dateDay:number},day:number)=>
+    (workout.dateISO??`2026-12-${String(workout.dateDay).padStart(2,'0')}`)===localDate(new Date(year,month,day));
 
   const { profile, settings } = state;
 
@@ -548,11 +515,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return { points, linePath, areaPath, goldPath, goldPoints, goalY, width, height };
   }, [state.weeklySteps, profile.dailyStepGoal]);
 
-  const workoutDaySet = useMemo(
-    () => new Set(state.workouts.map((w) => w.dateDay)),
-    [state.workouts]
-  );
-
   // Health App permission flags for Steps, Heart Rate, and Sleep
   const stepsPermissionOn =
     settings.healthSyncEnabled &&
@@ -580,7 +542,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div className="space-y-6 pb-8">
       {/* Compact Sticky Contextual Top Bar */}
       <header className="sticky top-0 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3 bg-[var(--bg-surface)]/70 backdrop-blur-xl border-b border-[var(--border-hairline)]">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2.5 sm:gap-4">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-4">
           {/* Profile Trigger */}
           <button
             type="button"
@@ -621,7 +583,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   aria-selected={active}
                   title={tab.title}
                   onClick={() => setPeriod(tab.id)}
-                  className={`min-w-[40px] sm:min-w-[44px] min-h-[34px] px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+                  className={`min-w-[32px] sm:min-w-[44px] min-h-[34px] px-2.5 sm:px-3 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                     active
                       ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
@@ -661,33 +623,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
               steps={periodSteps}
               goal={periodGoal}
               periodLabel={periodLabel}
-              isWalkingLive={isLiveWalk}
+              isWalkingLive={false}
             />
 
             {/* Tactile Live Step Controls */}
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setIsLiveWalk((v) => !v)}
+                onClick={() => onOpenAction('workout')}
                 className="min-h-[42px] px-4 rounded-xl text-xs font-semibold flex items-center gap-2 transition-transform active:scale-[0.98]"
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
               >
-                {isLiveWalk ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                <span>{isLiveWalk ? t('home.stopWalk') : t('home.liveWalk')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => addSteps(100)}
-                className="min-h-[42px] px-3.5 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-xs font-mono-num font-semibold transition-colors"
-              >
-                +100 {t('nav.stepUnit')}
-              </button>
-              <button
-                type="button"
-                onClick={() => addSteps(500, 1)}
-                className="min-h-[42px] px-3.5 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--border-strong)] text-xs font-mono-num font-semibold transition-colors"
-              >
-                +500 {t('nav.stepUnit')}
+                <Play className="w-3.5 h-3.5" />
+                <span>{lang==='tr'?'GPS antrenmanı': 'GPS workout'}</span>
               </button>
               <button
                 type="button"
@@ -921,17 +869,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             {/* 31-day December matrix */}
             <div className="grid grid-cols-11 gap-2.5 pt-1">
-              {Array.from({ length: 31 }).map((_, idx) => {
+              {Array.from({ length: new Date(year,month+1,0).getDate() }).map((_, idx) => {
                 const dayNum = idx + 1;
-                const isToday = dayNum === 5;
+                const isToday = dayNum === currentDate.getDate();
                 const isSelected = selectedCalDay === dayNum;
-                const hasWorkout = workoutDaySet.has(dayNum);
+                const hasWorkout = state.workouts.some(w=>matchWorkoutDay(w,dayNum));
                 return (
                   <button
                     key={dayNum}
                     type="button"
                     onClick={() => setSelectedCalDay(dayNum)}
-                    title={`${dayNum} ${t('home.decFull')} 2026`}
+                    title={`${dayNum} ${monthLabel}`}
                     className={`w-full aspect-square max-w-[26px] mx-auto rounded-full flex items-center justify-center text-[10px] font-mono-num transition-transform hover:scale-110 ${
                       hasWorkout
                         ? 'font-bold'
@@ -957,7 +905,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-[var(--text-secondary)]">
-                  {selectedCalDay} {t('home.decFull')} 2026
+                  {selectedCalDay} {monthLabel}
                 </span>
                 <button
                   type="button"
@@ -968,17 +916,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {t('home.addWorkoutPlus')}
                 </button>
               </div>
-              {state.workouts.filter((w) => w.dateDay === selectedCalDay).length > 0 ? (
+              {state.workouts.filter((w) => matchWorkoutDay(w,selectedCalDay)).length > 0 ? (
                 state.workouts
-                  .filter((w) => w.dateDay === selectedCalDay)
+                  .filter((w) => matchWorkoutDay(w,selectedCalDay))
                   .map((w) => (
                     <div key={w.id} className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-[var(--text-primary)]">
                         {translateWorkoutType(lang, w.type)} · {w.timeLabel}
                       </span>
                       <span className="font-mono-num text-[var(--text-secondary)]">
-                        {w.durationMin} {t('nav.minShort')} · {formatNum(w.steps)}{' '}
-                        {t('nav.stepUnit')} · {w.calories} kcal
+                        {w.durationMin} {t('nav.minShort')} · {(w.distanceM/1000).toLocaleString(locale,{maximumFractionDigits:2})} km{w.caloriesEstimated?' · ≈'+w.calories+' kcal':''}
                       </span>
                     </div>
                   ))
@@ -1482,7 +1429,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       type="button"
                       onClick={() => {
                         completeWeightPlanSession();
-                        addSteps(1200);
+
                       }}
                       className="min-h-[42px] rounded-xl text-xs font-semibold"
                       style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}

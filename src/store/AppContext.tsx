@@ -1,3 +1,4 @@
+import { isAppBackup } from './validateBackup';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   formatLocalizedNumber,
@@ -8,6 +9,7 @@ import {
   TranslationKey,
 } from '../i18n';
 import { translateStoreToast } from '../i18n/storeToasts';
+import { localDate } from '../workout/metrics';
 import {
   AccentId,
   AppSettings,
@@ -52,37 +54,26 @@ export const DEFAULT_HEALTH_PERMISSIONS: HealthPermissionItem[] = [
 ];
 
 const INITIAL_HEALTH_SYNC: HealthSyncSnapshot = {
-  lastSyncedAt: 'Şimdi',
-  sourceName: 'Sağlık Uygulaması',
-  syncedSteps: 622,
-  restingBpm: 61,
-  avgBpm: 68,
-  minBpm: 58,
-  maxBpm: 108,
-  sleepHours: 7.6,
-  sleepBedtime: '23:25',
-  sleepWakeTime: '07:01',
-  sleepQuality: 'İyi',
-  deepPct: 24,
-  remPct: 22,
-  lightPct: 54,
-  syncedMetrics: ['steps', 'heartRate', 'sleep'],
+  lastSyncedAt:null, sourceName:'', syncedSteps:0,
+  restingBpm:null, avgBpm:null, minBpm:null, maxBpm:null,
+  sleepHours:null, sleepBedtime:null, sleepWakeTime:null, sleepQuality:null,
+  deepPct:0, remPct:0, lightPct:0, syncedMetrics:[],
 };
 
 const INITIAL_STATE: AppState = {
   onboardingCompleted: false,
   onboardingStep: 1,
   profile: {
-    name: 'Uğur Bilgin',
-    initials: 'UB',
+    name: '',
+    initials: 'AR',
     gender: 'Erkek',
     birthYear: 1995,
     weightKg: 88,
     heightCm: 160,
     primaryGoal: 'Daha çok yürü',
     dailyStepGoal: 3000,
-    isPro: true,
-    proPlan: 'yearly',
+    isPro: false,
+    proPlan: 'free',
   },
   settings: {
     theme: 'light',
@@ -91,7 +82,7 @@ const INITIAL_STATE: AppState = {
     lightAppIcon: true,
     unitSystem: 'metric',
     weekStartsMonday: true,
-    healthSyncEnabled: true,
+    healthSyncEnabled: false,
     motionPermissionGranted: false,
     watchConnected: false,
     notifications: {
@@ -103,33 +94,16 @@ const INITIAL_STATE: AppState = {
     },
   },
   healthPermissions: DEFAULT_HEALTH_PERMISSIONS,
-  todaySteps: 622,
-  todayFloors: 1,
-  importedStepsDone: false,
-  weeklySteps: [3420, 2910, 3150, 2680, 3490, 1690, 622],
-  thirtyDaySteps: [
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 4333, 3420, 3150, 2680, 3490, 1690, 622,
-  ],
-  hourlyToday: [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 22, 85, 195, 310, 455, 622],
-  hourlyTypical: [
-    45, 78, 92, 96, 98, 100, 102, 105, 110, 118, 130, 310, 520, 740, 960, 1210,
-    1490, 1790, 2180, 2644, 2950, 3140, 3250, 3324,
-  ],
-  hourlyAverageDist: [
-    95, 72, 22, 18, 0, 0, 0, 0, 0, 0, 58, 295, 225, 92, 215, 195, 325, 120, 445, 464, 210, 172, 48, 118,
-  ],
-  bestDayHourlyDist: [
-    18, 120, 0, 0, 0, 0, 18, 0, 0, 0, 0, 35, 132, 65, 124, 38, 520, 24, 152, 610, 178, 168, 42, 92,
-  ],
-  allTimeBaseSteps: 19320, // 19320 + 622 = 19.942
+  todaySteps:0, todayFloors:0, importedStepsDone:false,
+  weeklySteps:Array(7).fill(0), thirtyDaySteps:Array(30).fill(0),
+  hourlyToday:Array(24).fill(0), hourlyTypical:Array(24).fill(0),
+  hourlyAverageDist:Array(24).fill(0), bestDayHourlyDist:Array(24).fill(0), allTimeBaseSteps:0,
   friends: [
     {
       id: 'user-self',
-      name: 'Uğur Bilgin',
-      initials: 'UB',
-      stepsToday: 622,
+      name: '',
+      initials: 'AR',
+      stepsToday: 0,
       lastActive: 'Şimdi',
       isUser: true,
     },
@@ -181,7 +155,7 @@ const INITIAL_STATE: AppState = {
       title: 'Aralık içinde 310.000 adım',
       target: 310000,
       targetOptions: [150000, 250000, 310000, 500000],
-      currentProgress: 19942,
+      currentProgress: 0,
       unit: 'adım',
       started: false,
     },
@@ -204,32 +178,15 @@ const INITIAL_STATE: AppState = {
       title: 'Bugün 5.000 adıma ulaş',
       target: 5000,
       targetOptions: [3000, 5000, 8000, 10000],
-      currentProgress: 622,
+      currentProgress: 0,
       unit: 'adım',
       started: false,
     },
   ],
   workouts: [],
   calories: [],
-  heartRates: [
-    { id: 'hr-health-1', bpm: 68, context: 'Dinlenme', time: '09:15', source: 'health' },
-    { id: 'hr-health-2', bpm: 94, context: 'Yürüyüş', time: '08:10', source: 'health' },
-    { id: 'hr-health-3', bpm: 61, context: 'Dinlenme', time: '07:05', source: 'health' },
-  ],
-  sleepLogs: [
-    {
-      id: 'slp-health-1',
-      hours: 7.6,
-      quality: 'İyi',
-      bedtime: '23:25',
-      wakeTime: '07:01',
-      dateLabel: '5 Ara 2026',
-      source: 'health',
-      deepPct: 24,
-      remPct: 22,
-      lightPct: 54,
-    },
-  ],
+  heartRates: [],
+  sleepLogs: [],
   healthSync: INITIAL_HEALTH_SYNC,
   weightPlan: {
     active: false,
@@ -244,7 +201,7 @@ const INITIAL_STATE: AppState = {
       id: 'welcome-msg',
       sender: 'AdımRitim Ekibi',
       initials: 'AR',
-      text: 'Hoş geldin Uğur! İlk günlük hedefine ulaşmak için 2.378 adım kaldı. Bir arkadaşını davet ederek haftalık yarışa başlayabilirsin.',
+      text: 'AdımRitim’e hoş geldin. İlk antrenmanını kaydetmeye hazır mısın?',
       time: '15:31',
       unread: true,
       type: 'system',
@@ -352,7 +309,7 @@ interface AppContextValue {
   toggleWeeklyChallengeDay: (challengeId: string, dayIdx: number) => void;
   updateChallengeTarget: (id: string, target: number) => void;
   createChallenge: (title: string, target: number, type: 'daily' | 'weekly' | 'monthly') => void;
-  addWorkout: (entry: Omit<WorkoutEntry, 'id'>) => void;
+  addWorkout: (entry: Omit<WorkoutEntry, 'id'> & { id?:string }) => void;
   removeWorkout: (id: string) => void;
   addCalorieEntry: (entry: Omit<CalorieEntry, 'id'>) => void;
   removeCalorieEntry: (id: string) => void;
@@ -540,235 +497,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         })),
 
       syncFromHealthApp: (options) => {
-        const nowTime = new Date().toLocaleTimeString(activeLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        let syncedLabels: string[] = [];
-
-        setState((prev) => {
-          const nextPermissions = options?.enableCorePermissions
-            ? prev.healthPermissions.map((p) =>
-                ['steps', 'flights', 'distance', 'active_energy', 'heart_rate', 'resting_hr', 'sleep'].includes(
-                  p.id
-                )
-                  ? { ...p, enabled: true }
-                  : p
-              )
-            : prev.healthPermissions;
-
-          const isAllowed = (id: string) =>
-            nextPermissions.some((p) => p.id === id && p.enabled);
-
-          const allowSteps = isAllowed('steps');
-          const allowHr = isAllowed('heart_rate') || isAllowed('resting_hr');
-          const allowSleep = isAllowed('sleep');
-
-          const syncedMetrics: ('steps' | 'heartRate' | 'sleep')[] = [];
-          const labels: string[] = [];
-
-          let nextToday = prev.todaySteps;
-          let nextFloors = prev.todayFloors;
-          let nextWeekly = [...prev.weeklySteps];
-          let nextThirty = [...prev.thirtyDaySteps];
-          let nextHourly = [...prev.hourlyToday];
-
-          if (allowSteps) {
-            syncedMetrics.push('steps');
-            labels.push(translate(activeLang, 'nav.stepsCap'));
-            // Sync incremental new steps from Health App (between +140 and +380)
-            const delta = prev.healthSync.lastSyncedAt === 'Şimdi' ? 0 : Math.floor(140 + Math.random() * 240);
-            if (delta > 0) {
-              nextToday = prev.todaySteps + delta;
-              nextFloors = prev.todayFloors + (delta > 260 ? 1 : 0);
-              nextWeekly[nextWeekly.length - 1] = nextToday;
-              nextThirty[nextThirty.length - 1] = nextToday;
-              nextHourly[nextHourly.length - 1] = nextToday;
-            }
-          }
-
-          let nextHeartRates = prev.heartRates;
-          let restingBpm = prev.healthSync.restingBpm;
-          let avgBpm = prev.healthSync.avgBpm;
-          let minBpm = prev.healthSync.minBpm;
-          let maxBpm = prev.healthSync.maxBpm;
-
-          if (allowHr) {
-            syncedMetrics.push('heartRate');
-            labels.push(translate(activeLang, 'home.heartRate'));
-            const freshBpm = Math.floor(64 + Math.random() * 14);
-            const freshResting = Math.floor(58 + Math.random() * 6);
-            const syncedEntry: HeartRateEntry = {
-              id: `hr-health-${Date.now()}`,
-              bpm: freshBpm,
-              context: 'Dinlenme',
-              time: nowTime,
-              source: 'health',
-            };
-            const withoutOldAuto = prev.heartRates.filter((h) => h.id !== 'hr-health-1');
-            nextHeartRates = [syncedEntry, ...withoutOldAuto].slice(0, 12);
-            const bpms = nextHeartRates.map((h) => h.bpm);
-            restingBpm = freshResting;
-            avgBpm = Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length);
-            minBpm = Math.min(...bpms, freshResting);
-            maxBpm = Math.max(...bpms, 108);
-          }
-
-          let nextSleepLogs = prev.sleepLogs;
-          let sleepHours = prev.healthSync.sleepHours;
-          let sleepBedtime = prev.healthSync.sleepBedtime;
-          let sleepWakeTime = prev.healthSync.sleepWakeTime;
-          let sleepQuality = prev.healthSync.sleepQuality;
-          let deepPct = prev.healthSync.deepPct;
-          let remPct = prev.healthSync.remPct;
-          let lightPct = prev.healthSync.lightPct;
-
-          if (allowSleep) {
-            syncedMetrics.push('sleep');
-            labels.push(translate(activeLang, 'home.sleep'));
-            if (prev.sleepLogs.length === 0) {
-              const syncedSleep: SleepEntry = {
-                id: `slp-health-${Date.now()}`,
-                hours: 7.6,
-                quality: 'İyi',
-                bedtime: '23:25',
-                wakeTime: '07:01',
-                dateLabel: '5 Ara 2026',
-                source: 'health',
-                deepPct: 24,
-                remPct: 22,
-                lightPct: 54,
-              };
-              nextSleepLogs = [syncedSleep];
-            }
-            const latest = nextSleepLogs[0];
-            sleepHours = latest.hours;
-            sleepBedtime = latest.bedtime;
-            sleepWakeTime = latest.wakeTime;
-            sleepQuality = latest.quality;
-            deepPct = latest.deepPct ?? 24;
-            remPct = latest.remPct ?? 22;
-            lightPct = latest.lightPct ?? 54;
-          }
-
-          syncedLabels = labels;
-
-          return {
-            ...prev,
-            settings: { ...prev.settings, healthSyncEnabled: true },
-            healthPermissions: nextPermissions,
-            todaySteps: nextToday,
-            todayFloors: nextFloors,
-            weeklySteps: nextWeekly,
-            thirtyDaySteps: nextThirty,
-            hourlyToday: nextHourly,
-            heartRates: nextHeartRates,
-            sleepLogs: nextSleepLogs,
-            healthSync: {
-              ...prev.healthSync,
-              lastSyncedAt: nowTime,
-              sourceName: 'Sağlık Uygulaması',
-              syncedSteps: nextToday,
-              restingBpm,
-              avgBpm,
-              minBpm,
-              maxBpm,
-              sleepHours,
-              sleepBedtime,
-              sleepWakeTime,
-              sleepQuality,
-              deepPct,
-              remPct,
-              lightPct,
-              syncedMetrics,
-            },
-            friends: prev.friends.map((f) =>
-              f.isUser ? { ...f, stepsToday: nextToday, lastActive: 'Şimdi' } : f
-            ),
-            challenges: prev.challenges.map((c) => {
-              if (c.type === 'daily') return { ...c, currentProgress: nextToday };
-              if (c.type === 'monthly') return { ...c, currentProgress: prev.allTimeBaseSteps + nextToday };
-              return c;
-            }),
-          };
-        });
-
-        if (!options?.silent) {
-          if (syncedLabels.length > 0) {
-            showToast(translateStoreToast(activeLang, 'healthSynced', { items: syncedLabels.join(', ') }));
-          } else {
-            showToast(translateStoreToast(activeLang, 'healthEnableOne'));
-          }
-        }
+        if(!options?.silent)showToast(activeLang==='tr'?'Web sürümü Apple Sağlık’a doğrudan bağlanmaz. Dosya içe aktarabilir veya kayıt ekleyebilirsin.':'The web app cannot access Apple Health directly. Import a file or add a manual record.');
       },
 
-      enableHealthMetricAndSync: (metricId) => {
-        const nowTime = new Date().toLocaleTimeString(activeLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        setState((prev) => {
-          const nextPermissions = prev.healthPermissions.map((p) => {
-            if (p.id === metricId) return { ...p, enabled: true };
-            if (metricId === 'heart_rate' && p.id === 'resting_hr') return { ...p, enabled: true };
-            return p;
-          });
-
-          let nextHeartRates = prev.heartRates;
-          let nextSleepLogs = prev.sleepLogs;
-          const nextMetrics = new Set(prev.healthSync.syncedMetrics);
-
-          if (metricId === 'heart_rate') {
-            nextMetrics.add('heartRate');
-            if (nextHeartRates.length === 0) {
-              nextHeartRates = [
-                { id: `hr-health-${Date.now()}`, bpm: 68, context: 'Dinlenme', time: nowTime, source: 'health' },
-                { id: `hr-health-${Date.now() - 1}`, bpm: 61, context: 'Dinlenme', time: '07:05', source: 'health' },
-              ];
-            }
-          } else if (metricId === 'sleep') {
-            nextMetrics.add('sleep');
-            if (nextSleepLogs.length === 0) {
-              nextSleepLogs = [
-                {
-                  id: `slp-health-${Date.now()}`,
-                  hours: 7.6,
-                  quality: 'İyi',
-                  bedtime: '23:25',
-                  wakeTime: '07:01',
-                  dateLabel: '5 Ara 2026',
-                  source: 'health',
-                  deepPct: 24,
-                  remPct: 22,
-                  lightPct: 54,
-                },
-              ];
-            }
-          } else if (metricId === 'steps') {
-            nextMetrics.add('steps');
-          }
-
-          return {
-            ...prev,
-            settings: { ...prev.settings, healthSyncEnabled: true },
-            healthPermissions: nextPermissions,
-            heartRates: nextHeartRates,
-            sleepLogs: nextSleepLogs,
-            healthSync: {
-              ...prev.healthSync,
-              lastSyncedAt: nowTime,
-              sourceName: 'Sağlık Uygulaması',
-              syncedMetrics: Array.from(nextMetrics),
-            },
-          };
-        });
-        const label =
-          metricId === 'heart_rate'
-            ? translate(activeLang, 'home.heartRate')
-            : metricId === 'sleep'
-            ? translate(activeLang, 'home.sleep')
-            : translate(activeLang, 'nav.stepsCap');
-        showToast(translateStoreToast(activeLang, 'healthMetricLinked', { metric: label }));
+      enableHealthMetricAndSync: () => {
+        showToast(activeLang==='tr'?'Bu sürümde Apple Sağlık erişimi yok; gerçek kayıtları dosyayla aktarabilirsin.':'Apple Health is not available in this web app; import real records from a file.');
       },
 
       importHealthExportFile: (rawText, fileName) => {
@@ -891,13 +624,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                         : parsedSleepHours >= 6.5
                         ? 'İyi'
                         : 'Orta') as 'Mükemmel' | 'İyi' | 'Orta',
-                      bedtime: '23:30',
-                      wakeTime: '07:00',
-                      dateLabel: '5 Ara 2026',
+                      bedtime: '—',
+                      wakeTime: '—',
+                      dateLabel: new Date().toLocaleDateString(activeLocale),
                       source: 'health' as const,
-                      deepPct: 24,
-                      remPct: 22,
-                      lightPct: 54,
                     },
                     ...prev.sleepLogs,
                   ]
@@ -992,73 +722,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
 
       importHistoricalSteps: () => {
-        setState((prev) => {
-          if (prev.importedStepsDone) return prev;
-          const bonus = 1480;
-          const nextToday = prev.todaySteps + bonus;
-          const nextWeekly = [...prev.weeklySteps];
-          nextWeekly[nextWeekly.length - 1] = nextToday;
-          const nextThirty = [...prev.thirtyDaySteps];
-          nextThirty[nextThirty.length - 1] = nextToday;
-          const nextHourly = [...prev.hourlyToday];
-          nextHourly[nextHourly.length - 1] = nextToday;
-          return {
-            ...prev,
-            importedStepsDone: true,
-            todaySteps: nextToday,
-            todayFloors: prev.todayFloors + 2,
-            weeklySteps: nextWeekly,
-            thirtyDaySteps: nextThirty,
-            hourlyToday: nextHourly,
-            friends: prev.friends.map((f) =>
-              f.isUser ? { ...f, stepsToday: nextToday, lastActive: 'Şimdi' } : f
-            ),
-            challenges: prev.challenges.map((c) => {
-              if (c.type === 'daily') return { ...c, currentProgress: nextToday };
-              if (c.type === 'monthly') return { ...c, currentProgress: prev.allTimeBaseSteps + nextToday };
-              return c;
-            }),
-          };
-        });
-        showToast(
-          translateStoreToast(activeLang, 'historicalImported', {
-            steps: formatLocalizedNumber(1480, activeLang),
-          })
-        );
+        showToast(activeLang==='tr'?'Geçmiş adımlar için gerçek bir veri dosyası seç. Örnek veri eklenmedi.':'Choose a real data file to import past steps. No sample data was added.');
       },
 
       addFriend: (name) => {
-        const clean = name.trim();
-        if (!clean) return;
-        const randomSteps = Math.floor(1400 + Math.random() * 4800);
-        setState((prev) => ({
-          ...prev,
-          friends: [
-            ...prev.friends,
-            {
-              id: `fr-${Date.now()}`,
-              name: clean,
-              initials: getInitials(clean),
-              stepsToday: randomSteps,
-              lastActive: 'Şimdi',
-            },
-          ],
-          messages: [
-            {
-              id: `msg-${Date.now()}`,
-              sender: clean,
-              initials: getInitials(clean),
-              text: translateStoreToast(activeLang, 'friendAccepted', {
-                steps: formatLocalizedNumber(randomSteps, activeLang),
-              }),
-              time: 'Şimdi',
-              unread: true,
-              type: 'friend',
-            },
-            ...prev.messages,
-          ],
-        }));
-        showToast(translateStoreToast(activeLang, 'friendAdded', { name: clean }));
+        const clean=name.trim();
+        if(!clean)return;
+        setState(prev=>({...prev,friends:[...prev.friends,{id:`fr-${Date.now()}`,name:clean,initials:getInitials(clean),stepsToday:0,lastActive:activeLang==='tr'?'Yerel kayıt':'Local contact'}]}));
+        showToast(activeLang==='tr'?'Kişi yalnız bu cihaza eklendi. Davet gönderilmedi.':'Contact saved locally. No invitation was sent.');
       },
 
       cheerFriend: (id) => {
@@ -1161,9 +832,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
 
       addWorkout: (entry) => {
-        const newWorkout: WorkoutEntry = { ...entry, id: `wk-${Date.now()}` };
+        const newWorkout: WorkoutEntry = { ...entry, id: entry.id ?? `wk-${Date.now()}` };
         setState((prev) => {
-          const nextToday = prev.todaySteps + entry.steps;
+          const nextToday = prev.todaySteps + (entry.dateISO && entry.dateISO!==localDate(new Date()) ? 0 : entry.steps);
           const nextWeekly = [...prev.weeklySteps];
           nextWeekly[nextWeekly.length - 1] = nextToday;
           const nextThirty = [...prev.thirtyDaySteps];
@@ -1351,8 +1022,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       importAppData: (jsonText) => {
         try {
-          const parsed = JSON.parse(jsonText) as Partial<AppState>;
-          if (!parsed || typeof parsed.todaySteps !== 'number') {
+          const parsed: unknown = JSON.parse(jsonText);
+          if (!isAppBackup(parsed)) {
             showToast(translateStoreToast(activeLang, 'importInvalid'));
             return false;
           }
@@ -1369,6 +1040,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               },
             },
             weightPlan: { ...prev.weightPlan, ...(parsed.weightPlan || {}) },
+            healthSync: { ...prev.healthSync, ...(parsed.healthSync || {}) },
           }));
           showToast(translateStoreToast(activeLang, 'importSuccess'));
           return true;
