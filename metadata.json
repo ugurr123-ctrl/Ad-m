@@ -1,5 +1,5 @@
 {
-  "name": "AdımRitim",
+  "name": "StepStamp",
   "description": "Kişisel adım sayar, günlük aktivite, sağlık takibi, zorluklar ve detaylı yürüyüş öngörüleri uygulaması.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

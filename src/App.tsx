@@ -78,7 +78,7 @@ const AppShell: React.FC = () => {
               <BrandMark className="w-6 h-6" />
             </div>
             <span className="font-display text-xl font-semibold tracking-tight whitespace-nowrap text-[var(--text-primary)]">
-              AdımRitim
+              StepStamp
             </span>
           </div>
 

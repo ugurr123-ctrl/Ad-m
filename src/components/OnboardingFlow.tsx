@@ -129,7 +129,7 @@ export const OnboardingFlow: React.FC = () => {
               >
                 <BrandMark className="w-6 h-6" />
               </div>
-              <span className="font-display text-2xl font-semibold tracking-tight">AdımRitim</span>
+              <span className="font-display text-2xl font-semibold tracking-tight">StepStamp</span>
             </div>
             <LanguageSwitcher compact align="right" />
           </div>
@@ -1252,7 +1252,7 @@ export const OnboardingFlow: React.FC = () => {
                     type="button"
                     onClick={() => {
                       completeOnboarding(true, selectedPlan);
-                      showToast(`AdımRitim Pro · ${t('set.youArePro')}`);
+                      showToast(`StepStamp Pro · ${t('set.youArePro')}`);
                     }}
                     className="w-full min-h-[54px] rounded-2xl text-base font-semibold transition-transform active:scale-[0.98]"
                     style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}

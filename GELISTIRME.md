@@ -1,4 +1,4 @@
-# AdımRitim · GPS ve koşu fotoğrafı güncellemesi
+# StepStamp · GPS ve koşu fotoğrafı güncellemesi
 
 Bu ZIP, [Ad-m](https://github.com/ugurr123-ctrl/Ad-m) kaynak klasörünün içine açılır.
 Referans commit: c705928d283518560feeeb0ee9e382d724a47a50.

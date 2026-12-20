@@ -137,7 +137,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           perm = await Notification.requestPermission();
         }
         if (perm === 'granted') {
-          new Notification('AdımRitim', { body });
+          new Notification('StepStamp', { body });
           showToast(body);
           return;
         }
@@ -149,11 +149,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
   };
 
   const handleShareApp = async () => {
-    const shareText = `AdımRitim · ${formatNum(state.todaySteps)} ${t('nav.stepUnit')}`;
-    const shareUrl = typeof window !== 'undefined' ? window.location.href : 'https://adimritim.app';
+    const shareText = `StepStamp · ${formatNum(state.todaySteps)} ${t('nav.stepUnit')}`;
+    const shareUrl = window.location.href;
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        await navigator.share({ title: 'AdımRitim', text: shareText, url: shareUrl });
+        await navigator.share({ title: 'StepStamp', text: shareText, url: shareUrl });
         showToast(t('share.copied'));
         return;
       } catch {
@@ -171,7 +171,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
   const todayKm = formatNum(state.todaySteps * 0.00075, 2);
   const todayKcal = Math.round(state.todaySteps * 0.042);
   const goalPct = Math.min(100, Math.round((state.todaySteps / profile.dailyStepGoal) * 100));
-  const stickerSummaryText = `AdımRitim · ${t('nav.today')}\n${formatNum(state.todaySteps)} ${t(
+  const stickerSummaryText = `StepStamp · ${t('nav.today')}\n${formatNum(state.todaySteps)} ${t(
     'nav.stepUnit'
   )} (${goalPct}%)\n${todayKm} km · ${todayKcal} kcal`;
 
@@ -358,7 +358,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-lg font-bold">
-                    {profile.isPro ? t('set.youArePro') : 'AdımRitim Pro'}
+                    {profile.isPro ? t('set.youArePro') : 'StepStamp Pro'}
                   </h3>
                   <p className="text-xs text-[var(--text-secondary)]">
                     {profile.isPro
@@ -572,7 +572,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
               <div className="surface-card rounded-3xl p-5 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
-                    {t('nav.today')} · AdımRitim
+                    {t('nav.today')} · StepStamp
                   </p>
                   <p className="font-mono-num text-3xl font-bold mt-1">
                     {formatNum(state.todaySteps)}
@@ -608,7 +608,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold tracking-wider uppercase opacity-90">
-                    AdımRitim · {t('nav.today')}
+                    StepStamp · {t('nav.today')}
                   </span>
                   <span className="font-mono-num text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">
                     {goalPct}%
@@ -760,12 +760,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
               <div className="surface-card rounded-2xl p-5 space-y-3">
                 <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
                   {communityTab === 'blog'
-                    ? 'AdımRitim Journal'
+                    ? 'StepStamp Journal'
                     : communityTab === 'instagram'
-                    ? 'Instagram · @adimritim'
-                    : 'X · @adimritim'}
+                    ? 'Instagram'
+                    : 'X'}
                 </p>
-                <p className="text-sm font-semibold">#AdımRitim</p>
+                <p className="text-sm font-semibold">#StepStamp</p>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {t('ob.heroTitle')} {t('ob.heroDesc')}
                 </p>
@@ -784,7 +784,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           {subPanel === 'whatsnew' && (
             <div className="surface-card rounded-2xl p-5 space-y-3">
               <h3 className="font-display font-bold text-base">
-                AdımRitim · {t('set.whatsNew')}
+                StepStamp · {t('set.whatsNew')}
               </h3>
               <ul className="space-y-2 text-sm text-[var(--text-secondary)] list-disc ps-4">
                 <li>
@@ -1093,7 +1093,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
 
               {/* About */}
               <section className="space-y-2.5">
-                <p className="text-xs font-semibold text-[var(--text-muted)] px-1">AdımRitim</p>
+                <p className="text-xs font-semibold text-[var(--text-muted)] px-1">StepStamp</p>
                 <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] overflow-hidden">
                   {renderRow(
                     <RotateCcw className="w-4 h-4" style={{ color: 'var(--accent)' }} />,

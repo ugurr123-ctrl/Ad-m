@@ -1,7 +1,7 @@
 import React from 'react';
 
 /**
- * Original AdımRitim geometric cadence mark:
+ * Original StepStamp geometric cadence mark:
  * Twin stride arcs paired with a kinetic rhythm pulse dot.
  */
 export const BrandMark: React.FC<{ className?: string }> = ({ className = 'w-6 h-6' }) => (

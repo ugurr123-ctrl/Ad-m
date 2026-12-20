@@ -120,9 +120,9 @@ const INITIAL_STATE: AppState = {
     },
     {
       id: 'adimritim-official',
-      name: 'AdımRitim Resmi Kulübü',
+      name: 'StepStamp Resmi Kulübü',
       membersCount: 10227,
-      tagline: 'Resmi AdımRitim küresel yürüyüş grubu',
+      tagline: 'Resmi StepStamp küresel yürüyüş grubu',
       description: 'Dünya çapındaki üyelerle aylık toplam adım sıralamasında yarışın ve yeni rotalar keşfedin.',
       badgeText: 'AR',
       joined: false,
@@ -199,9 +199,9 @@ const INITIAL_STATE: AppState = {
   messages: [
     {
       id: 'welcome-msg',
-      sender: 'AdımRitim Ekibi',
+      sender: 'StepStamp Ekibi',
       initials: 'AR',
-      text: 'AdımRitim’e hoş geldin. İlk antrenmanını kaydetmeye hazır mısın?',
+      text: 'StepStamp’e hoş geldin. İlk antrenmanını kaydetmeye hazır mısın?',
       time: '15:31',
       unread: true,
       type: 'system',
@@ -997,7 +997,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `adimritim-yedek-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `stepstamp-yedek-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         URL.revokeObjectURL(url);
         showToast(translateStoreToast(activeLang, 'exportedJson'));
@@ -1014,7 +1014,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `adimritim-adimlar-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `stepstamp-adimlar-${new Date().toISOString().slice(0, 10)}.csv`;
         a.click();
         URL.revokeObjectURL(url);
         showToast(translateStoreToast(activeLang, 'exportedCsv'));

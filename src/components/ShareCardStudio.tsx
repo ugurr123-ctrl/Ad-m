@@ -250,14 +250,14 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
     ctx.fillText('ADIMRİTİM', cx, 1380);
 
     const link = document.createElement('a');
-    link.download = `adimritim-${period}-${steps}.png`;
+    link.download = `stepstamp-${period}-${steps}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
     showToast(t('share.pngDownloaded'));
   };
 
   const handleCopyText = async () => {
-    const text = `AdımRitim · ${labelText}: ${formatNum(steps)} ${t('nav.stepUnit')} (${
+    const text = `StepStamp · ${labelText}: ${formatNum(steps)} ${t('nav.stepUnit')} (${
       metrics.distanceDisplay
     } ${metrics.distanceUnit}, ${metrics.minutes} ${t('nav.minShort')}, ${metrics.kcal} kcal)`;
     try {
@@ -271,12 +271,12 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
   };
 
   const handleNativeShare = async () => {
-    const text = `AdımRitim · ${labelText}: ${formatNum(steps)} ${t('nav.stepUnit')} (${
+    const text = `StepStamp · ${labelText}: ${formatNum(steps)} ${t('nav.stepUnit')} (${
       metrics.distanceDisplay
     } ${metrics.distanceUnit}, ${metrics.minutes} ${t('nav.minutes')})`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'AdımRitim', text });
+        await navigator.share({ title: 'StepStamp', text });
         return;
       } catch {
         // Fallback to copy

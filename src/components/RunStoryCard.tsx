@@ -90,7 +90,7 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
       ctx.fillRect(0, 0, width, height);
       ctx.fillStyle = '#a3f3da';
       ctx.font = '700 35px system-ui, sans-serif';
-      ctx.fillText('A D I M', 80, 145);
+      ctx.fillText('StepStamp', 80, 145);
       ctx.fillRect(80, 178, 65, 5);
 
       ctx.fillStyle = '#fff';
@@ -116,7 +116,7 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
       ctx.fillText(tr ? 'Bir adım daha.' : 'One step further.', 84, 1730);
       target.toBlob((blob) => {
         if (!active) return;
-        if (blob) setExported(new File([blob], 'adim-aktivite-hikayesi.png', { type: 'image/png' }));
+        if (blob) setExported(new File([blob], 'stepstamp-aktivite-hikayesi.png', { type: 'image/png' }));
         else setError(tr ? 'Görsel hazırlanamadı.' : 'The image could not be generated.');
         setBusy(false);
       }, 'image/png');
