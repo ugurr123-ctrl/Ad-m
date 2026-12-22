@@ -1,10 +1,27 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Locally bundled SIL Open Font License fonts; no requests at app startup. */
+@font-face {
+  font-family: 'Fraunces'; src: url('/fonts/Fraunces_400Regular.ttf') format('truetype'); font-style: normal; font-weight: 400 600; font-display: swap;
+}
+@font-face {
+  font-family: 'Fraunces'; src: url('/fonts/Fraunces_700Bold.ttf') format('truetype'); font-style: normal; font-weight: 700 900; font-display: swap;
+}
+@font-face {
+  font-family: 'Manrope'; src: url('/fonts/Manrope_400Regular.ttf') format('truetype'); font-style: normal; font-weight: 400 500; font-display: swap;
+}
+@font-face {
+  font-family: 'Manrope'; src: url('/fonts/Manrope_700Bold.ttf') format('truetype'); font-style: normal; font-weight: 600 900; font-display: swap;
+}
+@font-face {
+  font-family: 'DM Mono'; src: url('/fonts/DMMono_400Regular.ttf') format('truetype'); font-style: normal; font-weight: 400 700; font-display: swap;
+}
+
 :root {
   --font-display: 'Fraunces', Georgia, serif;
-  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-sans: 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, monospace;
 
   /* Default Signature Accent: Kıyı Turkuazı (Coastal Emerald-Teal) */
   --accent: #14827B;

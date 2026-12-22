@@ -1,0 +1,27 @@
+# EXAMPLE: use an actual verified Keyubu hostname and TLS certificate paths.
+# Add to the existing proxy as its own vhost; don't replace other services.
+server {
+    listen 80;
+    server_name STEPSTAMP_HOSTNAME;
+    return 301 https://$host$request_uri;
+}
+server {
+    listen 443 ssl;
+    server_name STEPSTAMP_HOSTNAME;
+    ssl_certificate /etc/letsencrypt/live/STEPSTAMP_HOSTNAME/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/STEPSTAMP_HOSTNAME/privkey.pem;
+    client_max_body_size 4k;
+    location / {
+        proxy_pass http://127.0.0.1:8791;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location /api/friends {
+        access_log off;
+        proxy_pass http://127.0.0.1:8791;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+}

@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   BarChart3,
   Compass,
@@ -9,6 +9,8 @@ import {
 } from 'lucide-react';
 import { AmbientBackdrop, BrandMark } from './components/AmbientBackdrop';
 import { ExploreView } from './components/ExploreView';
+import { FriendsDialog } from './components/FriendsDialog';
+import { clearFriendHash, readFriendToken } from './friends/api';
 import { HomeView } from './components/HomeView';
 import { InsightsAwardsView } from './components/InsightsAwardsView';
 import { LanguageSwitcher } from './components/LanguageSwitcher';
@@ -29,6 +31,31 @@ const AppShell: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const closeAction=useCallback(()=>setActiveAction(null),[]);
+  const [friendToken,setFriendToken] = useState(()=>readFriendToken(window.location.hash));
+  const [friendsOpen,setFriendsOpen] = useState(friendToken !== null);
+  const openFriends = useCallback(()=>setFriendsOpen(true),[]);
+  const closeFriends = useCallback(()=>{
+    clearFriendHash();
+    setFriendToken(null);
+    setFriendsOpen(false);
+  },[]);
+  const openAction = useCallback((action:QuickActionType)=>{
+    if (action === 'inviteFriend') openFriends();
+    else setActiveAction(action);
+  },[openFriends]);
+
+  useEffect(()=>{
+    const updateInvite = ()=>{
+      const token = readFriendToken(window.location.hash);
+      if (token !== null) {
+        setFriendToken(token);
+        setFriendsOpen(true);
+      } else if (friendToken !== null) closeFriends();
+    };
+    window.addEventListener('hashchange',updateInvite);
+    return ()=>window.removeEventListener('hashchange',updateInvite);
+  },[friendToken,closeFriends]);
+  const friendsDialog = friendsOpen ? <FriendsDialog key={friendToken ?? 'friends'} token={friendToken} onClose={closeFriends} onInvite={token=>setFriendToken(token)}/> : null;
 
   const unreadCount = state.messages.filter((m) => m.unread).length;
 
@@ -41,7 +68,8 @@ const AppShell: React.FC = () => {
     return (
       <>
         <AmbientBackdrop />
-        <OnboardingFlow />
+        <OnboardingFlow onOpenFriends={openFriends} />
+        {friendsDialog}
         {toastMessage && (
           <div
             role="status"
@@ -184,20 +212,20 @@ const AppShell: React.FC = () => {
             <HomeView
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenShare={() => setShareOpen(true)}
-              onOpenAction={(a) => setActiveAction(a)}
+              onOpenAction={openAction}
               onNavigateTab={handleNavigateTab}
             />
           )}
           {activeTab === 'explore' && (
             <ExploreView
               onOpenSettings={() => setSettingsOpen(true)}
-              onOpenAction={(a) => setActiveAction(a)}
+              onOpenAction={openAction}
             />
           )}
           {activeTab === 'social' && (
             <SocialView
               onOpenSettings={() => setSettingsOpen(true)}
-              onOpenAction={(a) => setActiveAction(a)}
+              onOpenAction={openAction}
             />
           )}
           {activeTab === 'insights' && (
@@ -263,10 +291,11 @@ const AppShell: React.FC = () => {
       <QuickAddMenu
         open={quickMenuOpen}
         onClose={() => setQuickMenuOpen(false)}
-        onSelect={(a) => setActiveAction(a)}
+        onSelect={openAction}
       />
 
       <ActionModal action={activeAction} onClose={closeAction} />
+      {friendsDialog}
 
       <ShareCardStudio open={shareOpen} onClose={() => setShareOpen(false)} />
 

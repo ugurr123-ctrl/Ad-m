@@ -1,3 +1,5 @@
+import { motionCopy } from '../native/motionCopy';
+import { dayKeys, periodTotal } from '../native/deviceSteps';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -16,7 +18,6 @@ import {
   Share2,
   Target,
   TrendingUp,
-  UserPlus,
   Users,
   Utensils,
 } from 'lucide-react';
@@ -36,6 +37,8 @@ import { localDate } from '../workout/metrics';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StepDial } from './StepDial';
 
+import { weeklyStepsStorage } from '../friends/share';
+
 interface HomeViewProps {
   onOpenSettings: () => void;
   onOpenShare: () => void;
@@ -43,7 +46,7 @@ interface HomeViewProps {
   onNavigateTab: (tab: MainTab, subTab?: 'insights' | 'awards') => void;
 }
 
-const ROUTE_STORAGE = 'walkapp.weekly-route.v1';
+const ROUTE_STORAGE = weeklyStepsStorage;
 type RouteData = { target: number; steps: Record<string, number> };
 
 function routeDateKey(date: Date) {
@@ -380,6 +383,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     locale,
     t,
     formatNum,
+    deviceSteps,
     completeWeightPlanSession,
     syncFromHealthApp,
     enableHealthMetricAndSync,
@@ -435,11 +439,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
         t('nav.today'),
       ];
 
+  const nativeTotal = deviceSteps.enabled ? periodTotal(deviceSteps.readings, dayKeys(period === 'G' ? 1 : period === 'H' ? 7 : 30)) : null;
+  const missingNative = deviceSteps.enabled && nativeTotal === null;
+  const motionText = motionCopy(lang);
   const periodSteps = useMemo(() => {
+    if (deviceSteps.enabled) return nativeTotal ?? 0;
     if (period === 'G') return state.todaySteps;
     if (period === 'H') return state.weeklySteps.reduce((a, b) => a + b, 0);
     return state.allTimeBaseSteps + state.todaySteps;
-  }, [period, state.todaySteps, state.weeklySteps, state.allTimeBaseSteps]);
+  }, [period, state.todaySteps, state.weeklySteps, state.allTimeBaseSteps, deviceSteps.enabled, nativeTotal]);
 
   const periodGoal = useMemo(() => {
     if (period === 'G') return profile.dailyStepGoal;
@@ -453,6 +461,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const metrics = computeDerivedMetrics(periodSteps, profile, settings.unitSystem, lang);
   const bmi = computeBmi(profile.weightKg, profile.heightCm);
 
+  const nativeWeek = dayKeys(7).map(day => deviceSteps.readings.find(r => r.day === day));
+  const nativeDays = dayKeys(30).map(day => deviceSteps.readings.find(r => r.day === day));
+  let nativeStreak = 0;
+  for (let i = nativeDays.length - 1; i >= 0; i--) {
+    if (!nativeDays[i] || nativeDays[i]!.steps < profile.dailyStepGoal) break;
+    nativeStreak++;
+  }
+
   // Compute current streak
   const currentStreak = useMemo(() => {
     let streak = 0;
@@ -465,11 +481,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
     }
     return streak;
   }, [state.thirtyDaySteps, profile.dailyStepGoal]);
-
-  // Sorted friends leaderboard
-  const rankedFriends = useMemo(() => {
-    return [...state.friends].sort((a, b) => b.stepsToday - a.stepsToday);
-  }, [state.friends]);
 
   // Smooth SVG bezier path for 7-day trend chart
   const chartData = useMemo(() => {
@@ -499,25 +510,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
     const areaPath = `${linePath} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`;
     const goalY = height - padY - (profile.dailyStepGoal / maxVal) * (height - padY * 2);
 
-    const goldPoints = values.map((v, i) => ({
-      x: padX + i * stepX,
-      y: height - padY - ((v * 0.62 + 420) / maxVal) * (height - padY * 2),
-    }));
-    let goldPath = `M ${goldPoints[0].x} ${goldPoints[0].y}`;
-    for (let i = 0; i < goldPoints.length - 1; i++) {
-      const p0 = goldPoints[i];
-      const p1 = goldPoints[i + 1];
-      const cx1 = p0.x + (p1.x - p0.x) * 0.45;
-      const cx2 = p1.x - (p1.x - p0.x) * 0.45;
-      goldPath += ` C ${cx1} ${p0.y}, ${cx2} ${p1.y}, ${p1.x} ${p1.y}`;
-    }
-
-    return { points, linePath, areaPath, goldPath, goldPoints, goalY, width, height };
+    return { points, linePath, areaPath, goalY, width, height };
   }, [state.weeklySteps, profile.dailyStepGoal]);
 
   // Health App permission flags for Steps, Heart Rate, and Sleep
   const stepsPermissionOn =
-    settings.healthSyncEnabled &&
+    settings.healthSyncEnabled && Boolean(state.healthSync.lastSyncedAt) &&
     state.healthPermissions.some((p) => p.id === 'steps' && p.enabled);
   const hrPermissionOn =
     settings.healthSyncEnabled &&
@@ -621,10 +619,26 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <section className="surface-card rounded-3xl p-6 sm:p-7 space-y-6">
             <StepDial
               steps={periodSteps}
+              unavailable={missingNative}
               goal={periodGoal}
               periodLabel={periodLabel}
               isWalkingLive={false}
             />
+
+            {deviceSteps.supported && (
+              <div className="rounded-2xl surface-subtle p-4 text-sm space-y-2" aria-live="polite">
+                <p className="font-semibold">{motionText[0]}</p>
+                <p className="text-xs text-[var(--text-secondary)]">{motionText[1]}</p>
+                {deviceSteps.enabled && <p className="text-xs">{missingNative ? motionText[5] : motionText[9]}</p>}
+                {deviceSteps.status === 'denied' || deviceSteps.status === 'restricted' ? <p className="text-xs">{motionText[6]}</p> : null}
+                {deviceSteps.status === 'unavailable' && <p className="text-xs">{motionText[7]}</p>}
+                {deviceSteps.status === 'error' && <p className="text-xs">{motionText[7]} {deviceSteps.enabled && nativeTotal !== null ? motionText[8] : ''}</p>}
+                <div className="flex gap-2">
+                  <button type="button" disabled={deviceSteps.refreshing} onClick={() => void (deviceSteps.enabled ? deviceSteps.refresh() : deviceSteps.enable())} className="min-h-[44px] rounded-xl px-3 font-semibold bg-[var(--accent)] text-[var(--accent-contrast)]">{deviceSteps.enabled ? motionText[3] : motionText[2]}</button>
+                  {deviceSteps.enabled && <button type="button" onClick={deviceSteps.disable} className="min-h-[44px] rounded-xl px-3 surface-card">{motionText[4]}</button>}
+                </div>
+              </div>
+            )}
 
             {/* Tactile Live Step Controls */}
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -669,7 +683,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center justify-center gap-1">
                   <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>{currentStreak}</span>
+                  <span>{deviceSteps.enabled ? (deviceSteps.readings.length ? nativeStreak : '—') : currentStreak}</span>
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {t('nav.streak')}
@@ -677,13 +691,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {formatNum(metrics.kcal)}
+                  {missingNative ? '—' : formatNum(metrics.kcal)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">kcal</p>
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {metrics.distanceDisplay}
+                  {missingNative ? '—' : metrics.distanceDisplay}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {metrics.distanceUnit}
@@ -691,7 +705,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {formatNum(metrics.minutes)}
+                  {missingNative ? '—' : formatNum(metrics.minutes)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {t('nav.minutes')}
@@ -699,11 +713,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {period === 'G'
-                    ? state.todayFloors
-                    : period === 'H'
-                    ? state.todayFloors + 11
-                    : state.todayFloors + 28}
+                  {!deviceSteps.enabled && period === 'G' ? state.todayFloors : '—'}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {t('nav.floors')}
@@ -720,7 +730,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <p className="text-xs text-[var(--text-muted)]">
                   {weekDayNames[selectedDayIdx]} ·{' '}
                   <span className="font-mono-num font-semibold text-[var(--text-primary)]">
-                    {formatNum(state.weeklySteps[selectedDayIdx])} {t('nav.stepUnit')}
+                    {deviceSteps.enabled ? (nativeWeek[selectedDayIdx] ? formatNum(nativeWeek[selectedDayIdx]!.steps) : '—') : formatNum(state.weeklySteps[selectedDayIdx])} {t('nav.stepUnit')}
                   </span>
                 </p>
               </div>
@@ -729,6 +739,13 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </span>
             </div>
 
+            {deviceSteps.enabled ? <div className="space-y-1">
+              {nativeWeek.map((reading, index) => <div key={index} className="flex justify-between items-center text-xs py-1.5 border-b border-[var(--border-hairline)]">
+                <span>{dayKeys(7)[index]}</span>
+                <strong>{reading ? formatNum(reading.steps) : '—'}</strong>
+              </div>)}
+              <p className="text-xs text-[var(--text-muted)]">{motionText[9]}</p>
+            </div> : <>
             {/* Day Selector Row */}
             <div className="grid grid-cols-7 gap-1">
               {weekDays.map((day, idx) => {
@@ -789,15 +806,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   opacity={0.65}
                 />
 
-                <path
-                  d={chartData.goldPath}
-                  fill="none"
-                  stroke="var(--accent-gold)"
-                  strokeWidth={1.8}
-                  strokeLinecap="round"
-                  opacity={0.78}
-                />
-
                 <path d={chartData.areaPath} fill="url(#trendGrad)" />
                 <path
                   d={chartData.linePath}
@@ -830,6 +838,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 })}
               </svg>
             </div>
+            </>}
             <WeeklyRoute stepGoal={profile.dailyStepGoal} monday={settings.weekStartsMonday} />
           </section>
 
@@ -938,89 +947,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {/* RIGHT COLUMN */}
         <div className="lg:col-span-5 space-y-6">
-          {/* Friends Leaderboard Card */}
-          <section className="space-y-3">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigateTab('social')}
-                className="min-h-[38px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1.5"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                <Users className="w-3.5 h-3.5" />
-                <span>{t('home.friends')}</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            <div className="surface-card rounded-3xl divide-y divide-[var(--border-hairline)] overflow-hidden">
-              {rankedFriends.map((friend, index) => (
-                <div
-                  key={friend.id}
-                  className="px-4 py-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-5 text-xs font-mono-num font-bold text-[var(--text-muted)]">
-                      {index + 1}
-                    </span>
-                    <span
-                      className={`w-10 h-10 rounded-full flex items-center justify-center font-display font-bold text-xs shrink-0 ${
-                        friend.isUser ? '' : 'surface-subtle text-[var(--text-primary)]'
-                      }`}
-                      style={
-                        friend.isUser
-                          ? { backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }
-                          : undefined
-                      }
-                    >
-                      {friend.initials}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold truncate">
-                        {friend.name}{' '}
-                        {friend.isUser && (
-                          <span
-                            className="text-xs font-semibold ms-1"
-                            style={{ color: 'var(--accent)' }}
-                          >
-                            · {t('nav.me')}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {friend.lastActive === 'Şimdi' ? t('nav.now') : friend.lastActive}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="text-end shrink-0">
-                    <p className="font-mono-num text-base font-bold">
-                      {formatNum(friend.stepsToday)}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)]">{t('nav.stepUnit')}</p>
-                  </div>
-                </div>
-              ))}
-
-              {/* Empty invite slots up to 3 rows */}
-              {Array.from({ length: Math.max(0, 3 - rankedFriends.length) }).map((_, i) => (
-                <button
-                  key={`slot-${i}`}
-                  type="button"
-                  onClick={() => onOpenAction('inviteFriend')}
-                  className="w-full px-4 py-3.5 flex items-center gap-3 text-start hover:bg-[var(--bg-subtle)]/50 transition-colors"
-                >
-                  <span className="w-5 text-xs font-mono-num font-bold text-[var(--text-muted)]">
-                    {rankedFriends.length + i + 1}
-                  </span>
-                  <span className="w-10 h-10 rounded-full border border-dashed border-[var(--border-strong)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
-                    <UserPlus className="w-4 h-4" />
-                  </span>
-                  <span className="text-sm font-medium text-[var(--text-secondary)]">
-                    {t('home.addFriend')}
-                  </span>
-                </button>
-              ))}
-            </div>
+          <section className="surface-card rounded-3xl p-4">
+            <button
+              type="button"
+              onClick={() => onOpenAction('inviteFriend')}
+              className="w-full min-h-[48px] flex items-center gap-3 rounded-xl text-start font-semibold"
+            >
+              <span className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{backgroundColor:'var(--accent-soft)',color:'var(--accent)'}}>
+                <Users className="w-5 h-5" aria-hidden />
+              </span>
+              <span className="grow">{t('home.friends')}</span>
+              <ChevronRight className="w-4 h-4 shrink-0" aria-hidden />
+            </button>
           </section>
 
           {/* 2x2 Bento Summary Grid */}

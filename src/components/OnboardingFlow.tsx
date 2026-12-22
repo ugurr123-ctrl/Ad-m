@@ -1,3 +1,4 @@
+import { motionCopy } from '../native/motionCopy';
 import React, { useState } from 'react';
 import {
   Activity,
@@ -36,6 +37,7 @@ import { translateGender, translatePrimaryGoal, TranslationKey } from '../i18n';
 import { BrandMark } from './AmbientBackdrop';
 import { HealthAccessPanel } from './HealthAccessPanel';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { friendCopy } from '../friends/copy';
 
 const TOTAL_STEPS = 9;
 
@@ -72,9 +74,10 @@ const STEP_TITLE_KEYS: Record<number, TranslationKey> = {
   9: 'ob.step9Title',
 };
 
-export const OnboardingFlow: React.FC = () => {
+export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriends}) => {
   const {
     state,
+    deviceSteps,
     lang,
     t,
     formatNum,
@@ -83,7 +86,6 @@ export const OnboardingFlow: React.FC = () => {
     updateProfile,
     updateSettings,
     syncFromHealthApp,
-    addFriend,
     showToast,
   } = useApp();
 
@@ -95,25 +97,15 @@ export const OnboardingFlow: React.FC = () => {
     'gender' | 'birthYear' | 'weight' | 'height' | null
   >(null);
   const [customGoalOpen, setCustomGoalOpen] = useState(false);
-  const [inviteOpen, setInviteOpen] = useState(false);
-  const [inviteName, setInviteName] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<'yearly' | 'monthly'>('yearly');
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
   const bmi = computeBmi(profile.weightKg, profile.heightCm);
   const strideCm = Math.round(computeStrideMeters(profile.heightCm, profile.gender) * 100);
-  const invitedFriends = state.friends.filter((f) => !f.isUser);
+  const friends = friendCopy(lang);
 
   const next = () => setOnboardingStep(Math.min(TOTAL_STEPS, step + 1));
   const back = () => setOnboardingStep(Math.max(1, step - 1));
-
-  const handleInviteSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inviteName.trim()) return;
-    addFriend(inviteName.trim());
-    setInviteName('');
-    setInviteOpen(false);
-  };
 
   return (
     <div className="min-h-screen bg-transparent text-[var(--text-primary)] flex flex-col lg:flex-row relative">
@@ -174,7 +166,7 @@ export const OnboardingFlow: React.FC = () => {
               <div className="text-end">
                 <p className="text-xs text-[var(--text-muted)]">{t('ob.sensor')}</p>
                 <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--accent)' }}>
-                  {settings.motionPermissionGranted ? t('ob.active') : t('ob.pending')}
+                  {deviceSteps.enabled ? t('ob.active') : t('ob.pending')}
                 </p>
               </div>
             </div>
@@ -339,19 +331,13 @@ export const OnboardingFlow: React.FC = () => {
                     <button
                       type="button"
                       onClick={async () => {
-                        try {
-                          const DM = DeviceMotionEvent as unknown as {
-                            requestPermission?: () => Promise<'granted' | 'denied'>;
-                          };
-                          if (typeof DM !== 'undefined' && typeof DM.requestPermission === 'function') {
-                            await DM.requestPermission();
-                          }
-                        } catch {
-                          // Continue smoothly in browsers without iOS permission gate
+                        const granted = await deviceSteps.enable();
+                        updateSettings({ motionPermissionGranted: granted });
+                        if (granted) next();
+                        else {
+                          setMotionDeniedHint(true);
+                          showToast(deviceSteps.supported ? motionCopy(lang)[6] : motionCopy(lang)[10]);
                         }
-                        updateSettings({ motionPermissionGranted: true });
-                        showToast(`${t('ob.step1Title')} · ${t('ob.active')}`);
-                        next();
                       }}
                       className="min-h-[48px] rounded-xl text-sm font-semibold transition-transform active:scale-[0.98]"
                       style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
@@ -380,9 +366,8 @@ export const OnboardingFlow: React.FC = () => {
                   next();
                 }}
                 onConfirm={() => {
-                  updateSettings({ healthSyncEnabled: true });
-                  syncFromHealthApp({ silent: true });
-                  showToast(`${t('health.sourceName')} · ${t('set.connected')}`);
+                  updateSettings({ healthSyncEnabled: false });
+                  showToast(motionCopy(lang)[11]);
                   next();
                 }}
                 compact
@@ -918,120 +903,30 @@ export const OnboardingFlow: React.FC = () => {
               </div>
             )}
 
-            {/* STEP 7: Pick One Person */}
+            {/* STEP 7: Optional real connections */}
             {step === 7 && (
               <div className="space-y-6">
                 <div className="text-center space-y-2">
                   <div className="w-16 h-16 rounded-2xl surface-subtle mx-auto flex items-center justify-center mb-2">
                     <UserPlus className="w-7 h-7" style={{ color: 'var(--accent)' }} />
                   </div>
-                  <h2 className="font-display text-3xl font-bold tracking-tight">
-                    {t('ob.s7Heading')}
-                  </h2>
-                  <p className="text-sm text-[var(--text-secondary)] max-w-xs mx-auto [text-wrap:balance]">
-                    {t('ob.s7Desc')}
-                  </p>
+                  <h2 className="font-display text-3xl font-bold tracking-tight">{friends.title}</h2>
+                  <p className="text-sm text-[var(--text-secondary)] max-w-xs mx-auto [text-wrap:balance]">{friends.intro}</p>
                 </div>
-
-                <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] overflow-hidden">
-                  {/* Current User Row */}
-                  <div className="p-4 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3.5">
-                      <div className="w-11 h-11 rounded-full surface-subtle font-display font-bold text-sm flex items-center justify-center">
-                        {profile.initials}
-                      </div>
-                      <div>
-                        <p className="text-sm font-semibold">{profile.name}</p>
-                        <p className="text-xs text-[var(--text-muted)]">{t('nav.you')}</p>
-                      </div>
-                    </div>
-                    <span className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center">
-                      <Check className="w-4 h-4" />
-                    </span>
-                  </div>
-
-                  {/* Invited Friends */}
-                  {invitedFriends.map((fr) => (
-                    <div key={fr.id} className="p-4 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3.5">
-                        <div
-                          className="w-11 h-11 rounded-full font-display font-bold text-sm text-white flex items-center justify-center"
-                          style={{ backgroundColor: 'var(--accent)' }}
-                        >
-                          {fr.initials}
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold">{fr.name}</p>
-                          <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                            {t('ob.s7InvitedJoined')}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="w-7 h-7 rounded-full bg-emerald-500 text-white flex items-center justify-center">
-                        <Check className="w-4 h-4" />
-                      </span>
-                    </div>
-                  ))}
-
-                  {/* Friend Invite Row */}
-                  <div className="p-4 space-y-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-11 h-11 rounded-full border border-dashed border-[var(--border-strong)] flex items-center justify-center text-[var(--text-muted)]">
-                          <User className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold">
-                            {t('ob.s7FriendN', { n: invitedFriends.length + 1 })}
-                          </p>
-                          <p className="text-xs text-[var(--text-muted)]">{t('ob.s7NotInvited')}</p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setInviteOpen(!inviteOpen)}
-                        className="min-h-[38px] px-4 rounded-xl text-xs font-semibold transition-transform active:scale-[0.98]"
-                        style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                      >
-                        {t('ob.s7InviteBtn')}
-                      </button>
-                    </div>
-
-                    {inviteOpen && (
-                      <form onSubmit={handleInviteSubmit} className="flex gap-2 pt-1">
-                        <input
-                          type="text"
-                          value={inviteName}
-                          onChange={(e) => setInviteName(e.target.value)}
-                          placeholder={t('ob.s7FriendPlaceholder')}
-                          className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-sm focus:outline-none focus:border-[var(--accent)]"
-                          autoFocus
-                        />
-                        <button
-                          type="submit"
-                          className="min-h-[44px] px-4 rounded-xl text-xs font-semibold whitespace-nowrap"
-                          style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                        >
-                          {t('nav.add')}
-                        </button>
-                      </form>
-                    )}
-                  </div>
-                </div>
-
                 <button
                   type="button"
-                  onClick={() => {
-                    if (invitedFriends.length === 0 && !inviteOpen) {
-                      setInviteOpen(true);
-                    } else {
-                      next();
-                    }
-                  }}
+                  onClick={onOpenFriends}
+                  className="w-full min-h-[52px] rounded-2xl surface-subtle px-4 text-sm font-semibold"
+                >
+                  {t('qa.inviteFriend')}
+                </button>
+                <button
+                  type="button"
+                  onClick={next}
                   className="w-full min-h-[52px] rounded-2xl text-sm font-semibold transition-transform active:scale-[0.98]"
                   style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
                 >
-                  {invitedFriends.length > 0 ? t('nav.continue') : t('ob.s7PickInvite')}
+                  {t('nav.continue')}
                 </button>
               </div>
             )}

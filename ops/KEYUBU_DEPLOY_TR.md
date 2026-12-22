@@ -1,0 +1,13 @@
+# StepStamp — Keyubu VPS hazırlığı (henüz dağıtılmadı)
+Web ve arkadaş API'si aynı HTTPS origin'de çalışır. Native iOS için /api/friends/native altında ayrı, çerez kabul etmeyen Bearer oturum akışı vardır. CORS açılmaz. iOS köprüsü, gerçek HTTPS origin build ayarı dolmadan çalışmaz; token Keychain'de tutulur, JS'e verilmez. Native cihaz testi ve gerçek alan adı yapılandırması ayrıca gereklidir.
+
+1. VPS'nin yetkili erişimini, mevcut Docker servislerini ve reverse proxy'sini incele; özellikle 8791'in kullanılmadığını doğrula (`ss -ltn`). Mevcut Farm/Party Box vb. konteynerlere dokunma.
+2. StepStamp için ayrı dizin, ayrı doğrulanmış alan adı (DNS A/AAAA), mevcut proxy üzerinden geçerli TLS sertifikası. Örnek nginx dosyasında gerçek adı ve sertifikayı kullan; proxy header'ı dış istemciden alma, her seferinde gerçek IP ile değiştir. Proxy başka konteynerdeyse loopback bağlantısını yeniden tasarla; API portunu internete açma.
+3. Dağıtım dizininde `STEPSTAMP_ORIGIN=https://GERCEK-ALAN-ADI docker compose -f compose.social.yml up -d --build`. Başlatmadan önce `docker compose -f compose.social.yml config` (origin env'i set). Ayrı adı olan proje ve veri/yedek hacmi korunur.
+4. `curl --fail http://127.0.0.1:8791/healthz` ve dış HTTPS'de /healthz; geçerli TLS, HTTPS redirect, aynı origin kayıt ve giriş, iki sentetik hesap davet/ayrı adım ve yaklaşık konum (açık izin), iptal ve son kullanma; diğer VPS uygulamalarının sağlık uçlarını tekrar doğrula.
+5. Eski misafir veritabanı varsa servis otomatik dönüştürmez/silmez; önce koru ve ayrıca onaylı geçiş planla. Geri alma için önceki imajı ve konfigürasyonu sakla; eski guest sürümünü yeni DB ile başlatma.
+
+## Yedek ve veri güvenliği
+`docker compose -f compose.social.yml exec -T stepstamp node server/backup.mjs /app/backups/stepstamp-YYYY-MM-DD.sqlite`
+Bu işlem sadece aktif hesapların parola hash/salt ve kurtarma kodu hash, görünen ad ve kullanıcı adı ile arkadaşlık çiftlerini tutarlı bir okuma işleminde kopyalar; oturum token'ları, davetler, IP sınırı kayıtları, adım, konum veya rota **yedeklenmez**. Dosya 0600. Yedekler hassastır: şifreli erişim kısıtlı dış yedek hedefi gerek; 7 gün sonra sil, silinen hesapların geri gelmemesi için onaylı restorasyon/silme kaydı kontrolü yap. Otomatik uzak aktarım ve cron burada kurulmadı.
+Restorasyon önce izole test kopyasına, hiçbir canlı veriyi üzerine yazmadan; siteyi bakıma al, mevcut hacmi yedekle, ayrı yeni hacimde restore et, dosya sahipliği node kullanıcısı, integrity_check, yeniden giriş ve paylaşım durumlarının boş olması, sonra açık onayla yönlendir. Milyonlu yük, altyapı izleme ve gerçek cihaz teslimatı henüz yok; halka açmadan önce tamamla.

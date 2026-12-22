@@ -1,0 +1,7 @@
+{
+  "appId": "com.ugurbilgin.stepstamp",
+  "appName": "StepStamp",
+  "webDir": "dist",
+  "server": {"iosScheme": "capacitor", "hostname": "localhost"},
+  "ios": {"contentInset": "automatic"}
+}

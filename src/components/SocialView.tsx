@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Heart, Send, UserPlus, Users } from 'lucide-react';
+import { Bell, Send, UserPlus, Users } from 'lucide-react';
 import { useApp } from '../store/AppContext';
 import { QuickActionType } from '../types';
+import { friendCopy } from '../friends/copy';
 
 interface SocialViewProps {
   onOpenSettings: () => void;
@@ -12,7 +13,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
   onOpenSettings,
   onOpenAction,
 }) => {
-  const { state, t, formatNum, markMessagesRead, cheerFriend, addSocialMessage } = useApp();
+  const { state, lang, t, markMessagesRead, addSocialMessage } = useApp();
   const [note, setNote] = useState('');
 
   const hasUnread = state.messages.some((m) => m.unread);
@@ -23,7 +24,8 @@ export const SocialView: React.FC<SocialViewProps> = ({
     }
   }, [hasUnread, markMessagesRead]);
 
-  const rankedFriends = [...state.friends].sort((a, b) => b.stepsToday - a.stepsToday);
+  const local = state.friends.filter(entry=>!entry.isUser);
+  const c = friendCopy(lang);
 
   const handlePost = (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,83 +62,35 @@ export const SocialView: React.FC<SocialViewProps> = ({
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Friends Ranking Column */}
-        <section className="lg:col-span-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold flex items-center gap-2">
-              <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-              <span>{t('soc.dailyRanking')}</span>
-            </h2>
-            <span className="text-xs text-[var(--text-muted)] font-mono-num">
-              {t('soc.peopleCount', { count: rankedFriends.length })}
-            </span>
-          </div>
-
-          <div className="surface-card rounded-3xl divide-y divide-[var(--border-hairline)] overflow-hidden">
-            {rankedFriends.map((f, idx) => (
-              <div key={f.id} className="p-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="w-5 text-xs font-mono-num font-bold text-[var(--text-muted)]">
-                    {idx + 1}
-                  </span>
-                  <span
-                    className={`w-10 h-10 rounded-full flex items-center justify-center font-display font-bold text-xs shrink-0 ${
-                      f.isUser ? '' : 'surface-subtle'
-                    }`}
-                    style={
-                      f.isUser
-                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }
-                        : undefined
-                    }
-                  >
-                    {f.initials}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">
-                      {f.name} {f.isUser ? `· ${t('nav.me')}` : ''}
-                    </p>
-                    <p className="text-xs font-mono-num text-[var(--text-muted)]">
-                      {formatNum(f.stepsToday)} {t('nav.stepUnit')} ·{' '}
-                      {f.lastActive === 'Şimdi' ? t('nav.now') : f.lastActive}
-                    </p>
-                  </div>
-                </div>
-                {!f.isUser && (
-                  <button
-                    type="button"
-                    onClick={() => cheerFriend(f.id)}
-                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors ${
-                      f.cheered ? '' : 'surface-subtle text-[var(--text-secondary)]'
-                    }`}
-                    style={
-                      f.cheered
-                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }
-                        : undefined
-                    }
-                  >
-                    <Heart className={`w-3.5 h-3.5 ${f.cheered ? 'fill-current' : ''}`} />
-                    <span>{f.cheered ? t('soc.cheered') : t('soc.cheer')}</span>
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-
+        <section className="lg:col-span-5 surface-card rounded-3xl p-4 space-y-3">
+          <h2 className="font-display text-lg font-bold flex items-center gap-2">
+            <Users className="w-4 h-4" style={{ color: 'var(--accent)' }} aria-hidden />
+            {c.title}
+          </h2>
+          <p className="text-sm text-[var(--text-secondary)]">{c.intro}</p>
           <button
             type="button"
             onClick={() => onOpenAction('inviteFriend')}
-            className="w-full min-h-[46px] rounded-2xl border border-dashed border-[var(--border-strong)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] transition-colors flex items-center justify-center gap-2"
+            className="w-full min-h-[46px] rounded-xl px-3 text-sm font-semibold flex items-center gap-2 justify-center"
+            style={{backgroundColor:'var(--accent)',color:'var(--accent-contrast)'}}
           >
-            <UserPlus className="w-4 h-4" />
-            <span>{t('soc.addFriendBtn')}</span>
+            <UserPlus className="w-4 h-4" aria-hidden />
+            {lang === 'tr' ? 'Arkadaşları aç' : 'Open friends'}
           </button>
+          {local.length > 0 && (
+            <details className="rounded-xl surface-subtle p-3">
+              <summary className="text-sm cursor-pointer font-semibold">{lang === 'tr' ? 'Bu cihazdaki eski kayıtlar' : 'Old local contacts'}</summary>
+              <p className="pt-2 text-xs text-[var(--text-secondary)]">{lang === 'tr' ? 'Bu adlar yalnızca bu cihazda saklıdır, bağlantı veya davet değildir.' : 'These names are only saved on this device; they are not connections or invites.'}</p>
+              <ul className="pt-2 space-y-1">{local.map(entry=><li key={entry.id} className="break-words text-sm">{entry.name}</li>)}</ul>
+            </details>
+          )}
         </section>
 
         {/* Notifications & Activity Stream Column */}
         <section className="lg:col-span-7 space-y-4">
           <h2 className="font-display text-lg font-bold flex items-center gap-2">
             <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />
-            <span>{t('soc.activityFeed')}</span>
+            <span>{lang === 'tr' ? 'Bu cihazdaki notlar' : 'Notes on this device'}</span>
           </h2>
 
           {/* Quick Status Update Box */}
@@ -145,7 +99,7 @@ export const SocialView: React.FC<SocialViewProps> = ({
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={t('soc.notePlaceholder')}
+              placeholder={lang === 'tr' ? 'Kendine bir not bırak…' : 'Leave yourself a note…'}
               className="flex-1 min-h-[42px] px-3 bg-transparent text-sm focus:outline-none"
             />
             <button

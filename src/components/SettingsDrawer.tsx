@@ -1,3 +1,4 @@
+import { motionCopy } from '../native/motionCopy';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -298,8 +299,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           {subPanel === 'health' && (
             <HealthAccessPanel
               onConfirm={() => {
-                updateSettings({ healthSyncEnabled: true });
-                syncFromHealthApp();
+                updateSettings({ healthSyncEnabled: false });
+                showToast(motionCopy(lang)[11]);
                 setSubPanel(null);
               }}
             />

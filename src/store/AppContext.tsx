@@ -1,3 +1,4 @@
+import { useDeviceSteps, type DeviceSteps } from '../native/useDeviceSteps';
 import { isAppBackup } from './validateBackup';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
@@ -281,6 +282,7 @@ export function getInitials(name: string): string {
 }
 
 interface AppContextValue {
+  deviceSteps: DeviceSteps;
   state: AppState;
   lang: LanguageCode;
   locale: string;
@@ -301,7 +303,6 @@ interface AppContextValue {
   importHealthExportFile: (rawText: string, fileName: string) => boolean;
   addSteps: (delta: number, floorsDelta?: number) => void;
   importHistoricalSteps: () => void;
-  addFriend: (name: string) => void;
   cheerFriend: (id: string) => void;
   toggleGroupMembership: (id: string) => void;
   createGroup: (name: string, tagline: string) => void;
@@ -362,6 +363,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return INITIAL_STATE;
   });
 
+  const deviceSteps = useDeviceSteps();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -421,6 +423,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const value = useMemo<AppContextValue>(
     () => ({
       state,
+      deviceSteps,
       lang: activeLang,
       locale: activeLocale,
       t: (key, params) => translate(activeLang, key, params),
@@ -723,13 +726,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       importHistoricalSteps: () => {
         showToast(activeLang==='tr'?'Geçmiş adımlar için gerçek bir veri dosyası seç. Örnek veri eklenmedi.':'Choose a real data file to import past steps. No sample data was added.');
-      },
-
-      addFriend: (name) => {
-        const clean=name.trim();
-        if(!clean)return;
-        setState(prev=>({...prev,friends:[...prev.friends,{id:`fr-${Date.now()}`,name:clean,initials:getInitials(clean),stepsToday:0,lastActive:activeLang==='tr'?'Yerel kayıt':'Local contact'}]}));
-        showToast(activeLang==='tr'?'Kişi yalnız bu cihaza eklendi. Davet gönderilmedi.':'Contact saved locally. No invitation was sent.');
       },
 
       cheerFriend: (id) => {
@@ -1050,7 +1046,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       },
     }),
-    [state, toastMessage]
+    [state, toastMessage, deviceSteps]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

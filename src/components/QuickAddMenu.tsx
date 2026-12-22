@@ -166,7 +166,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     removeSleepEntry,
     activateWeightPlan,
     createChallenge,
-    addFriend,
     showToast,
   } = useApp();
 
@@ -243,7 +242,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
   const [challengeTitle, setChallengeTitle] = useState('');
   const [challengeTarget, setChallengeTarget] = useState(10000);
   const [challengeType, setChallengeType] = useState<'daily' | 'weekly' | 'monthly'>('daily');
-  const [friendName, setFriendName] = useState('');
   const [goalSteps, setGoalSteps] = useState(state.profile.dailyStepGoal);
 
   useEffect(() => {
@@ -266,7 +264,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     );
     setWeeklyPace(state.weightPlan.weeklyPaceKg);
     setChallengeTitle('');
-    setFriendName('');
     tapTimesRef.current = [];
     setTapCount(0);
 
@@ -1324,35 +1321,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
         )}
 
         {/* 8. Invite Friend */}
-        {action === 'inviteFriend' && (
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!friendName.trim()) return;
-              addFriend(friendName);
-              onClose();
-            }}
-          >
-            <p className="text-sm text-[var(--text-secondary)]">{t('qa.inviteDesc')}</p>
-            <input
-              type="text"
-              required
-              value={friendName}
-              onChange={(e) => setFriendName(e.target.value)}
-              placeholder={t('qa.invitePlaceholder')}
-              className="w-full min-h-[46px] px-3.5 rounded-xl surface-subtle border border-[var(--border-hairline)] text-sm"
-              autoFocus
-            />
-            <button
-              type="submit"
-              className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-            >
-              {t('qa.sendInvite')}
-            </button>
-          </form>
-        )}
+
 
         {/* 9. Edit Daily Goal */}
         {action === 'editGoal' && (

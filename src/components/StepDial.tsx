@@ -3,6 +3,7 @@ import { useApp } from '../store/AppContext';
 
 interface StepDialProps {
   steps: number;
+  unavailable?: boolean;
   goal: number;
   periodLabel: string;
   isWalkingLive?: boolean;
@@ -10,6 +11,7 @@ interface StepDialProps {
 
 export const StepDial: React.FC<StepDialProps> = ({
   steps,
+  unavailable = false,
   goal,
   periodLabel,
   isWalkingLive = false,
@@ -69,7 +71,7 @@ export const StepDial: React.FC<StepDialProps> = ({
         viewBox={`0 0 ${size} ${size - 22}`}
         className="overflow-visible"
         role="img"
-        aria-label={`${periodLabel}: ${formatNum(steps)} ${t('nav.stepUnit')}, ${t('nav.goalLower')} ${formatNum(goal)}`}
+        aria-label={`${periodLabel}: ${(unavailable ? '—' : formatNum(steps))} ${t('nav.stepUnit')}, ${t('nav.goalLower')} ${formatNum(goal)}`}
       >
         <defs>
           <linearGradient id="dialCadenceGrad" x1="0%" y1="0%" x2="100%" y2="0%">
@@ -145,11 +147,11 @@ export const StepDial: React.FC<StepDialProps> = ({
           {periodLabel}
         </span>
         <span className="font-display font-bold text-5xl sm:text-[54px] tracking-tight leading-none mt-1.5 tabular-nums text-[var(--text-primary)]">
-          {formatNum(steps)}
+          {(unavailable ? '—' : formatNum(steps))}
         </span>
         <span className="text-xs text-[var(--text-muted)] mt-2 tabular-nums">
           {formatNum(goal)} {t('nav.goalLower')} ·{' '}
-          <strong className="text-[var(--text-primary)]">{pct}%</strong>
+          <strong className="text-[var(--text-primary)]">{unavailable ? '—' : `${pct}%`}</strong>
         </span>
         {isWalkingLive && (
           <span className="mt-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">

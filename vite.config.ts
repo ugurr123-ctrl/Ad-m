@@ -6,6 +6,8 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // Design reference images under public/assets/aistudio are retained in the source, not shipped.
+    publicDir: 'public-runtime',
     plugins: [
       react(),
       tailwindcss(),
