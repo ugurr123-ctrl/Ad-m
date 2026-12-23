@@ -361,7 +361,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {
       // Fall back to clean initial state
     }
-    return INITIAL_STATE;
+    const preferences = typeof navigator === 'undefined' ? [] : [...(navigator.languages ?? []), navigator.language ?? ''];
+    return { ...INITIAL_STATE, settings: { ...INITIAL_STATE.settings, language: deviceLanguage(preferences) } };
   });
 
   const deviceSteps = useDeviceSteps();
