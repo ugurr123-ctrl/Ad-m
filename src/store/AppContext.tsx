@@ -1,3 +1,4 @@
+import { importTodaySteps } from './importTodaySteps';
 import { deviceLanguage } from '../i18n/types';
 import { useDeviceSteps, type DeviceSteps } from '../native/useDeviceSteps';
 import { isAppBackup } from './validateBackup';
@@ -510,187 +511,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
 
       importHealthExportFile: (rawText, fileName) => {
-        const nowTime = new Date().toLocaleTimeString(activeLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        let parsedSteps: number | null = null;
-        const parsedBpms: number[] = [];
-        let parsedSleepHours: number | null = null;
-
         try {
-          const trimmed = rawText.trim();
-          if (trimmed.startsWith('<')) {
-            // Real Health App XML export parser (e.g. export.xml)
-            const stepMatches = trimmed.matchAll(
-              /HKQuantityTypeIdentifierStepCount[^>]*value="([\d.]+)"/g
-            );
-            let stepSum = 0;
-            let stepCount = 0;
-            for (const m of stepMatches) {
-              const v = Math.round(Number(m[1]));
-              if (!Number.isNaN(v) && v > 0) {
-                stepSum += v;
-                stepCount++;
-              }
-              if (stepCount >= 200) break;
-            }
-            if (stepSum > 0) parsedSteps = Math.min(80000, stepSum);
-
-            const hrMatches = trimmed.matchAll(
-              /HKQuantityTypeIdentifierHeartRate[^>]*value="([\d.]+)"/g
-            );
-            for (const m of hrMatches) {
-              const v = Math.round(Number(m[1]));
-              if (!Number.isNaN(v) && v >= 35 && v <= 220) {
-                parsedBpms.push(v);
-              }
-              if (parsedBpms.length >= 24) break;
-            }
-
-            const sleepMatches = trimmed.matchAll(
-              /HKCategoryTypeIdentifierSleepAnalysis[^>]*startDate="([^"]+)"[^>]*endDate="([^"]+)"/g
-            );
-            let totalSleepMs = 0;
-            let sleepCount = 0;
-            for (const m of sleepMatches) {
-              const s = Date.parse(m[1]);
-              const e = Date.parse(m[2]);
-              if (!Number.isNaN(s) && !Number.isNaN(e) && e > s && e - s < 16 * 3600 * 1000) {
-                totalSleepMs += e - s;
-                sleepCount++;
-              }
-              if (sleepCount >= 12) break;
-            }
-            if (totalSleepMs > 0) {
-              parsedSleepHours = Math.min(
-                14,
-                Math.max(2, Math.round((totalSleepMs / 3600000) * 10) / 10)
-              );
-            }
-          } else {
-            // Health Connect / JSON export parser
-            const data = JSON.parse(trimmed) as Record<string, unknown>;
-            const rawSteps = Number(data.steps ?? data.todaySteps ?? data.stepCount);
-            if (!Number.isNaN(rawSteps) && rawSteps > 0) parsedSteps = Math.round(rawSteps);
-
-            if (Array.isArray(data.heartRates)) {
-              for (const item of data.heartRates) {
-                const v = Number(typeof item === 'number' ? item : (item as { bpm?: number })?.bpm);
-                if (!Number.isNaN(v) && v >= 35 && v <= 220) parsedBpms.push(Math.round(v));
-              }
-            } else if (data.heartRate || data.bpm) {
-              const v = Number(data.heartRate ?? data.bpm);
-              if (!Number.isNaN(v) && v >= 35 && v <= 220) parsedBpms.push(Math.round(v));
-            }
-
-            const rawSleep = Number(data.sleepHours ?? data.sleep);
-            if (!Number.isNaN(rawSleep) && rawSleep > 0 && rawSleep <= 16) {
-              parsedSleepHours = Math.round(rawSleep * 10) / 10;
-            }
-          }
-
-          if (parsedSteps === null && parsedBpms.length === 0 && parsedSleepHours === null) {
+          const steps = importTodaySteps(rawText);
+          if (steps === null) {
             showToast(translateStoreToast(activeLang, 'healthFileEmpty'));
             return false;
           }
-
           setState((prev) => {
-            const nextToday = parsedSteps !== null ? parsedSteps : prev.todaySteps;
-            const nextWeekly = [...prev.weeklySteps];
-            nextWeekly[nextWeekly.length - 1] = nextToday;
-            const nextThirty = [...prev.thirtyDaySteps];
-            nextThirty[nextThirty.length - 1] = nextToday;
-            const nextHourly = [...prev.hourlyToday];
-            nextHourly[nextHourly.length - 1] = nextToday;
-
-            const nextHeartRates =
-              parsedBpms.length > 0
-                ? [
-                    ...parsedBpms.slice(0, 6).map((v, idx) => ({
-                      id: `hr-file-${Date.now()}-${idx}`,
-                      bpm: v,
-                      context: (v > 95 ? 'Yürüyüş' : 'Dinlenme') as 'Yürüyüş' | 'Dinlenme',
-                      time: nowTime,
-                      source: 'health' as const,
-                    })),
-                    ...prev.heartRates,
-                  ].slice(0, 14)
-                : prev.heartRates;
-
-            const nextSleepLogs =
-              parsedSleepHours !== null
-                ? [
-                    {
-                      id: `slp-file-${Date.now()}`,
-                      hours: parsedSleepHours,
-                      quality: (parsedSleepHours >= 7.5
-                        ? 'Mükemmel'
-                        : parsedSleepHours >= 6.5
-                        ? 'İyi'
-                        : 'Orta') as 'Mükemmel' | 'İyi' | 'Orta',
-                      bedtime: '—',
-                      wakeTime: '—',
-                      dateLabel: new Date().toLocaleDateString(activeLocale),
-                      source: 'health' as const,
-                    },
-                    ...prev.sleepLogs,
-                  ]
-                : prev.sleepLogs;
-
-            const hrVals = nextHeartRates.map((h) => h.bpm);
-
+            const weeklySteps = [...prev.weeklySteps], thirtyDaySteps = [...prev.thirtyDaySteps];
+            weeklySteps[weeklySteps.length - 1] = steps;
+            thirtyDaySteps[thirtyDaySteps.length - 1] = steps;
             return {
               ...prev,
+              todaySteps: steps,
+              weeklySteps,
+              thirtyDaySteps,
               settings: { ...prev.settings, healthSyncEnabled: true },
-              todaySteps: nextToday,
-              weeklySteps: nextWeekly,
-              thirtyDaySteps: nextThirty,
-              hourlyToday: nextHourly,
-              heartRates: nextHeartRates,
-              sleepLogs: nextSleepLogs,
+              healthPermissions: prev.healthPermissions.map((p) => p.id === 'steps' ? { ...p, enabled: true } : p),
               healthSync: {
                 ...prev.healthSync,
-                lastSyncedAt: nowTime,
+                lastSyncedAt: new Date().toLocaleTimeString(activeLocale, { hour: '2-digit', minute: '2-digit' }),
                 sourceName: fileName,
-                syncedSteps: nextToday,
-                avgBpm:
-                  hrVals.length > 0
-                    ? Math.round(hrVals.reduce((a, b) => a + b, 0) / hrVals.length)
-                    : prev.healthSync.avgBpm,
-                minBpm: hrVals.length > 0 ? Math.min(...hrVals) : prev.healthSync.minBpm,
-                maxBpm: hrVals.length > 0 ? Math.max(...hrVals) : prev.healthSync.maxBpm,
-                sleepHours: parsedSleepHours ?? prev.healthSync.sleepHours,
-                syncedMetrics: ['steps', 'heartRate', 'sleep'],
+                syncedSteps: steps,
+                syncedMetrics: ['steps'],
               },
-              friends: prev.friends.map((f) =>
-                f.isUser ? { ...f, stepsToday: nextToday, lastActive: 'Şimdi' } : f
-              ),
-              challenges: prev.challenges.map((c) => {
-                if (c.type === 'daily') return { ...c, currentProgress: nextToday };
-                if (c.type === 'monthly') return { ...c, currentProgress: prev.allTimeBaseSteps + nextToday };
-                return c;
-              }),
+              friends: prev.friends.map((f) => f.isUser ? { ...f, stepsToday: steps } : f),
+              challenges: prev.challenges.map((c) => c.type === 'daily'
+                ? { ...c, currentProgress: steps }
+                : c.type === 'monthly' ? { ...c, currentProgress: prev.allTimeBaseSteps + steps } : c),
             };
           });
-
-          const summaryParts: string[] = [];
-          if (parsedSteps !== null) {
-            summaryParts.push(
-              `${formatLocalizedNumber(parsedSteps, activeLang)} ${translate(activeLang, 'nav.stepUnit')}`
-            );
-          }
-          if (parsedBpms.length > 0) summaryParts.push(`${parsedBpms[0]} bpm`);
-          if (parsedSleepHours !== null) {
-            summaryParts.push(
-              `${formatLocalizedNumber(parsedSleepHours, activeLang, 1)} ${translate(activeLang, 'nav.hourShort')}`
-            );
-          }
-          showToast(
-            translateStoreToast(activeLang, 'healthFileImported', {
-              summary: summaryParts.join(' · '),
-            })
-          );
+          showToast(translateStoreToast(activeLang, 'healthFileImported', {
+            summary: formatLocalizedNumber(steps, activeLang) + ' ' + translate(activeLang, 'nav.stepUnit'),
+          }));
           return true;
         } catch {
           showToast(translateStoreToast(activeLang, 'healthFileError'));
