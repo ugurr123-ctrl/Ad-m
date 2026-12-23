@@ -201,6 +201,7 @@ export interface AppState {
   heartRates: HeartRateEntry[];
   sleepLogs: SleepEntry[];
   healthSync: HealthSyncSnapshot;
+  stepImports?: import("./store/insightsHistory").StepImport[];
   weightPlan: WeightLossPlanState;
   messages: SocialMessage[];
 }

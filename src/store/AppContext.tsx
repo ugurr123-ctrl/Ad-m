@@ -1,4 +1,5 @@
 import { importTodaySteps } from './importTodaySteps';
+import { saveStepImport } from './insightsHistory';
 import { deviceLanguage } from '../i18n/types';
 import { useDeviceSteps, type DeviceSteps } from '../native/useDeviceSteps';
 import { isAppBackup } from './validateBackup';
@@ -511,7 +512,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       importHealthExportFile: (rawText, fileName) => {
         try {
-          const steps = importTodaySteps(rawText);
+          const importedAt = new Date();
+          const steps = importTodaySteps(rawText, importedAt);
           if (steps === null) {
             showToast(translateStoreToast(activeLang, 'healthFileEmpty'));
             return false;
@@ -523,6 +525,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             return {
               ...prev,
               todaySteps: steps,
+              stepImports: saveStepImport(prev.stepImports, localDate(importedAt), steps),
               weeklySteps,
               thirtyDaySteps,
               settings: { ...prev.settings, healthSyncEnabled: true },
