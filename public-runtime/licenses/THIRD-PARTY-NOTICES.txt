@@ -1,0 +1,17 @@
+StepStamp third-party notices
+=============================
+
+This directory contains copyright and permission notices for the third-party
+code and artwork redistributed by StepStamp:
+- Capacitor Core and Capacitor iOS (MIT); the native Cordova compatibility
+  layer incorporates Apache Cordova source (Apache 2.0).
+- Lucide icons (ISC), including Feather-derived portions (MIT).
+- React, React DOM, and Scheduler (MIT).
+- Tailwind CSS (MIT).
+
+Bundled font licenses are under ../fonts: DM Mono, Fraunces, and Manrope,
+each under the SIL Open Font License 1.1.
+
+The Apache texts are from the Apache Software Foundation:
+https://www.apache.org/licenses/LICENSE-2.0.txt
+https://github.com/apache/cordova-ios/blob/master/NOTICE
