@@ -1,4 +1,4 @@
-name: StepStamp manual signed release validation (NO upload)
+name: StepStamp protected signed release validation and optional Apple build upload
 on:
   push:
     branches: ['release-signing-stepstamp-20261223']
@@ -19,6 +19,7 @@ jobs:
       BUNDLE_ID: 'com.ugurbilgin.stepstamp'
       API_ORIGIN: 'https://stepstamp-31-77-112-232.sslip.io'
       MARKETING_VERSION: '1.0'
+      UPLOAD_ENABLED: ${{ vars.STEPSTAMP_ASC_UPLOAD }}
       EXPECTED_TEAM: 'J28MJN754B'
       EXPECTED_CERT_SHA1: '88AE3C278FA29A032B4BDE53E8090C0700E8C37E'
       EXPECTED_PROFILE_UUID: '6820ee22-28b9-45d8-abae-3156f6c8d610'
@@ -64,6 +65,7 @@ jobs:
           assert [(p['identity'],p['state']['version']) for p in lock['pins']]==[('capacitor-swift-pm','7.6.11')]
           PY
       - name: Import scoped distribution credentials, validate exact profile and export (no upload)
+        id: signed
         shell: bash
         env:
           P12_B64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
@@ -205,4 +207,62 @@ jobs:
           # Public repo: never publish even a signed IPA to Actions artifact storage.
           digest="$(shasum -a 256 "${ipas[0]}" | cut -d' ' -f1)"
           printf 'SIGNED IPA VALIDATED SHA256=%s\n' "$digest"
-          printf 'Export-only validation completed. IPA is destroyed on runner exit, not uploaded.\n'
+          if [[ "$UPLOAD_ENABLED" = true ]]; then
+            stage="$RUNNER_TEMP/stepstamp-validated-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+            test ! -e "$stage"
+            mkdir -m 700 "$stage"
+            install -m 600 "${ipas[0]}" "$stage/StepStamp.ipa"
+            printf 'sha256=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+          else
+            printf 'Export-only validation completed; upload was not enabled.\n'
+          fi
+      - name: Upload the validated IPA to Apple only (no submission or release)
+        if: success() && vars.STEPSTAMP_ASC_UPLOAD == 'true'
+        shell: bash
+        env:
+          ASC_P8_B64: ${{ secrets.ASC_UPLOAD_KEY_P8_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_UPLOAD_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_UPLOAD_ISSUER_ID }}
+          VALIDATED_IPA_SHA256: ${{ steps.signed.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$ASC_KEY_ID" =~ ^[A-Z0-9]{10}$ ]]
+          [[ "$ASC_ISSUER_ID" =~ ^[A-Fa-f0-9]{8}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{4}-[A-Fa-f0-9]{12}$ ]]
+          [[ "$VALIDATED_IPA_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          test -n "$ASC_P8_B64"
+          stage="$RUNNER_TEMP/stepstamp-validated-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          ipa="$stage/StepStamp.ipa"
+          test -f "$ipa" && test ! -L "$ipa"
+          test "$(shasum -a 256 "$ipa" | cut -d' ' -f1)" = "$VALIDATED_IPA_SHA256"
+          keydir="$stage/keys"
+          mkdir -m 700 "$keydir"
+          keypath="$keydir/AuthKey_${ASC_KEY_ID}.p8"
+          trap 'rm -f -- "$keypath"' EXIT
+          printf '%s' "$ASC_P8_B64" | base64 -D > "$keypath"
+          unset ASC_P8_B64
+          test -s "$keypath"
+          export API_PRIVATE_KEYS_DIR="$keydir"
+          # altool also searches ./private_keys; use only an isolated temporary directory.
+          ln -s "$keydir" "$stage/private_keys"
+          cd "$stage"
+          if ! xcrun altool --upload-app --type ios --file "$ipa" \
+              --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" \
+              --output-format json > "$stage/apple-upload.json" 2>&1; then
+            echo 'Apple upload did not return success. Check App Store Connect before retrying.'
+            exit 1
+          fi
+          python3 - "$stage/apple-upload.json" <<'PY'
+          import json,pathlib,sys
+          report=json.loads(pathlib.Path(sys.argv[1]).read_text())
+          assert not report.get('product-errors'), 'Apple returned an upload error'
+          print('Apple upload accepted by altool. Processing in App Store Connect is not yet verified.')
+          PY
+      - name: Remove temporary IPA, Apple result and key regardless of outcome
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          stage="$RUNNER_TEMP/stepstamp-validated-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          case "$stage" in "$RUNNER_TEMP"/stepstamp-validated-*) rm -rf -- "$stage";; *) exit 1;; esac
