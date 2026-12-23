@@ -9,7 +9,6 @@ import {
   Moon,
   Pause,
   Play,
-  RefreshCw,
   Scale,
   Square,
   Target,
@@ -156,7 +155,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     t,
     formatNum,
     updateProfile,
-    syncFromHealthApp,
     addWorkout,
     removeWorkout,
     addCalorieEntry,
@@ -827,22 +825,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
         {/* 3. Sleep */}
         {action === 'sleep' && (
           <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => syncFromHealthApp({ enableCorePermissions: true })}
-              className="w-full min-h-[44px] rounded-xl px-3.5 border border-[var(--border-hairline)] surface-subtle hover:border-[var(--accent)] flex items-center justify-between gap-2 text-xs font-semibold transition-colors"
-            >
-              <span className="flex items-center gap-2 text-[var(--text-primary)]">
-                <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span>{t('qa.pullSleepBtn')}</span>
-              </span>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {state.healthSync.lastSyncedAt === 'Şimdi'
-                  ? t('nav.now')
-                  : state.healthSync.lastSyncedAt}
-              </span>
-            </button>
-
             <form
               className="space-y-4"
               onSubmit={(e) => {
@@ -967,15 +949,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
         {/* 4. Heart Rate */}
         {action === 'heartRate' && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => syncFromHealthApp({ enableCorePermissions: true })}
-                className="min-h-[42px] px-3 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--accent)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <RefreshCw className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-                <span>{t('qa.pullHealthShort')}</span>
-              </button>
+            {'bluetooth' in navigator && (
               <button
                 type="button"
                 disabled={btConnecting}
@@ -987,8 +961,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
                   {btConnecting ? t('qa.connecting') : btDeviceName ? btDeviceName : t('qa.btSensor')}
                 </span>
               </button>
-            </div>
-
+            )}
             <form
               className="space-y-4"
               onSubmit={(e) => {

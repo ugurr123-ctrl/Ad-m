@@ -282,8 +282,6 @@ interface AppContextValue {
   updateSettings: (patch: Partial<AppSettings>) => void;
   toggleHealthPermission: (id: string) => void;
   toggleAllHealthPermissions: (value: boolean) => void;
-  syncFromHealthApp: (options?: { enableCorePermissions?: boolean; silent?: boolean }) => void;
-  enableHealthMetricAndSync: (metricId: 'steps' | 'heart_rate' | 'sleep') => void;
   importHealthExportFile: (rawText: string, fileName: string) => boolean;
   addSteps: (delta: number, floorsDelta?: number) => void;
   cheerFriend: (id: string) => void;
@@ -482,14 +480,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           healthPermissions: prev.healthPermissions.map((item) => ({ ...item, enabled: val })),
         })),
-
-      syncFromHealthApp: (options) => {
-        if(!options?.silent)showToast(activeLang==='tr'?'Web sürümü Apple Sağlık’a doğrudan bağlanmaz. Dosya içe aktarabilir veya kayıt ekleyebilirsin.':'The web app cannot access Apple Health directly. Import a file or add a manual record.');
-      },
-
-      enableHealthMetricAndSync: () => {
-        showToast(activeLang==='tr'?'Bu sürümde Apple Sağlık erişimi yok; gerçek kayıtları dosyayla aktarabilirsin.':'Apple Health is not available in this web app; import real records from a file.');
-      },
 
       importHealthExportFile: (rawText, fileName) => {
         try {

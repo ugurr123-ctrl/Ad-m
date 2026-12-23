@@ -385,9 +385,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     formatNum,
     deviceSteps,
     completeWeightPlanSession,
-    syncFromHealthApp,
     importHealthExportFile,
-    enableHealthMetricAndSync,
   } = useApp();
   const [period, setPeriod] = useState<PeriodTab>('G');
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6);
@@ -520,15 +518,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const stepsPermissionOn =
     settings.healthSyncEnabled && Boolean(state.healthSync.lastSyncedAt) &&
     state.healthPermissions.some((p) => p.id === 'steps' && p.enabled);
-  const hrPermissionOn =
-    settings.healthSyncEnabled &&
-    state.healthPermissions.some(
-      (p) => (p.id === 'heart_rate' || p.id === 'resting_hr') && p.enabled
-    );
-  const sleepPermissionOn =
-    settings.healthSyncEnabled &&
-    state.healthPermissions.some((p) => p.id === 'sleep' && p.enabled);
-
   const healthSourceLabel =
     state.healthSync.sourceName === 'Sağlık Uygulaması'
       ? t('health.sourceName')
@@ -1129,205 +1118,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             </div>
 
-            {/* Heart Rate Card — Synced from Health App */}
-            <div className="surface-card rounded-3xl p-5 space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                    <Heart className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display font-bold text-base">{t('home.heartRate')}</h3>
-                      {hrPermissionOn && (
-                        <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                          · {healthSourceLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {!hrPermissionOn
-                        ? t('home.hrPermissionOff')
-                        : latestHeartRate
-                        ? t('home.hrLastReading', {
-                            context: translateHrContext(lang, latestHeartRate.context),
-                            time: latestHeartRate.time,
-                          })
-                        : t('home.hrReady')}
-                    </p>
+            {/* Locally recorded heart rate and sleep are independent of step import. */}
+            {([
+              { action: 'heartRate', title: 'home.heartRate', label: 'home.manualHeart', Icon: Heart,
+                record: latestHeartRate ? `${formatNum(latestHeartRate.bpm)} bpm · ${translateHrContext(lang, latestHeartRate.context)}` : null },
+              { action: 'sleep', title: 'home.sleep', label: 'home.manualSleep', Icon: Moon,
+                record: latestSleep ? `${formatNum(latestSleep.hours, 1)} ${t('nav.hours')} · ${latestSleep.bedtime} – ${latestSleep.wakeTime} · ${translateSleepQuality(lang, latestSleep.quality)}` : null },
+            ] as const).map(({action,title,label,Icon,record})=>(
+              <div key={action} className="surface-card rounded-3xl p-5 space-y-3.5">
+                <div className="flex items-start gap-3">
+                  <span className="w-11 h-11 rounded-2xl surface-subtle flex items-center justify-center shrink-0" style={{color:'var(--accent)'}}>
+                    <Icon className="w-5 h-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="font-display font-bold text-base">{t(title)}</h3>
+                    <p className="text-xs text-[var(--text-secondary)] mt-1">{record ?? t('ins.noRecords')}</p>
                   </div>
                 </div>
-                {hrPermissionOn && latestHeartRate && (
-                  <div className="text-end shrink-0">
-                    <p className="font-mono-num text-2xl font-bold text-rose-600 dark:text-rose-400 leading-none">
-                      {latestHeartRate.bpm}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">bpm</p>
-                  </div>
-                )}
+                <button type="button" onClick={()=>onOpenAction(action)}
+                  className="w-full min-h-[44px] px-3 rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold">
+                  {t(label)}
+                </button>
               </div>
-
-              {hrPermissionOn && latestHeartRate && (
-                <div className="rounded-2xl surface-subtle p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)]">
-                    <span>{t('home.hrResting', { bpm: state.healthSync.restingBpm ?? 61 })}</span>
-                    <span>
-                      {t('home.hrRange', {
-                        min: state.healthSync.minBpm ?? 58,
-                        max: state.healthSync.maxBpm ?? 108,
-                      })}
-                    </span>
-                  </div>
-                  <div className="h-8 flex items-end gap-1.5">
-                    {[...state.heartRates.slice(0, 7)].reverse().map((h) => {
-                      const heightPct = Math.max(22, Math.min(100, ((h.bpm - 45) / 110) * 100));
-                      return (
-                        <div
-                          key={h.id}
-                          title={`${h.bpm} bpm · ${h.time}`}
-                          className="flex-1 rounded-full bg-rose-500/75 dark:bg-rose-400/80 transition-all"
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                {hrPermissionOn ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => syncFromHealthApp()}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                      <span>{t('home.refreshHealth')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAction('heartRate')}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold transition-colors"
-                    >
-                      {t('home.measureDetail')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => enableHealthMetricAndSync('heart_rate')}
-                    className="col-span-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                  >
-                    {t('home.pullHrHealth')}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Sleep Card — Synced from Health App */}
-            <div className="surface-card rounded-3xl p-5 space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
-                    <Moon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display font-bold text-base">{t('home.sleep')}</h3>
-                      {sleepPermissionOn && (
-                        <span className="text-[11px] font-medium text-violet-600 dark:text-violet-400">
-                          · {healthSourceLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {!sleepPermissionOn
-                        ? t('home.sleepPermissionOff')
-                        : latestSleep
-                        ? `${latestSleep.bedtime} – ${latestSleep.wakeTime} · ${translateSleepQuality(
-                            lang,
-                            latestSleep.quality
-                          )}`
-                        : t('home.sleepReady')}
-                    </p>
-                  </div>
-                </div>
-                {sleepPermissionOn && latestSleep && (
-                  <div className="text-end shrink-0">
-                    <p className="font-mono-num text-2xl font-bold text-violet-600 dark:text-violet-400 leading-none">
-                      {formatNum(latestSleep.hours, 1)}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{t('nav.hours')}</p>
-                  </div>
-                )}
-              </div>
-
-              {sleepPermissionOn && latestSleep && (
-                <div className="rounded-2xl surface-subtle p-3 space-y-2">
-                  <div className="h-2.5 rounded-full overflow-hidden flex gap-0.5">
-                    <div
-                      className="h-full bg-violet-600 dark:bg-violet-400 rounded-s-full"
-                      style={{ width: `${latestSleep.deepPct ?? state.healthSync.deepPct}%` }}
-                      title={t('home.sleepDeep')}
-                    />
-                    <div
-                      className="h-full bg-sky-500 dark:bg-sky-400"
-                      style={{ width: `${latestSleep.remPct ?? state.healthSync.remPct}%` }}
-                      title={t('home.sleepRem')}
-                    />
-                    <div
-                      className="h-full bg-teal-400/75 dark:bg-teal-300/65 rounded-e-full"
-                      style={{ width: `${latestSleep.lightPct ?? state.healthSync.lightPct}%` }}
-                      title={t('home.sleepLight')}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)]">
-                    <span>
-                      {t('home.sleepDeep')} {latestSleep.deepPct ?? state.healthSync.deepPct}%
-                    </span>
-                    <span>
-                      {t('home.sleepRem')} {latestSleep.remPct ?? state.healthSync.remPct}%
-                    </span>
-                    <span>
-                      {t('home.sleepLight')} {latestSleep.lightPct ?? state.healthSync.lightPct}%
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                {sleepPermissionOn ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => syncFromHealthApp()}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                      <span>{t('home.refreshHealth')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAction('sleep')}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold transition-colors"
-                    >
-                      {t('home.editAdd')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => enableHealthMetricAndSync('sleep')}
-                    className="col-span-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                  >
-                    {t('home.pullSleepHealth')}
-                  </button>
-                )}
-              </div>
-            </div>
+            ))}
 
             {/* Weight Loss Plan Card */}
             <div className="surface-card rounded-3xl p-5 space-y-3.5">

@@ -104,7 +104,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
     setLanguage,
     updateProfile,
     updateSettings,
-    syncFromHealthApp,
     exportAppData,
     exportCsvData,
     importAppData,

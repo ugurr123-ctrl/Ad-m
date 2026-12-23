@@ -74,7 +74,6 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
     completeOnboarding,
     updateProfile,
     updateSettings,
-    syncFromHealthApp,
     showToast,
   } = useApp();
 
