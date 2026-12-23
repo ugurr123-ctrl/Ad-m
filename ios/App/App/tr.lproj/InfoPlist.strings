@@ -1,0 +1,5 @@
+"NSMotionUsageDescription" = "StepStamp, etkinliğini bu cihazda göstermek için iPhone’daki adım sayını okur.";
+"NSLocationWhenInUseUsageDescription" = "StepStamp, yalnızca başlattığın antrenman sırasında rotanı kaydeder.";
+"NSCameraUsageDescription" = "Rota ve mesafe kartına eklemek için antrenman fotoğrafı çek.";
+"NSPhotoLibraryUsageDescription" = "Antrenman hikâyen için bir fotoğraf seç.";
+"NSPhotoLibraryAddUsageDescription" = "Dışa aktarmayı seçersen antrenman hikâyenin görselini kaydet.";

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		EEAC0B110000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = EEAC0B110000000000000000 /* InfoPlist.strings */; };
 		BB0000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* PrivacyInfo.xcprivacy */; };
 		BB0000000000000000000003 /* StepStampFriendsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* StepStampFriendsPlugin.swift */; };
 		BB0000000000000000000002 /* StepStampViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* StepStampViewController.swift */; };
@@ -22,6 +23,14 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		EEAC0B1100000000000000A /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B1100000000000000B /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B1100000000000000C /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B1100000000000000D /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B1100000000000000E /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B1100000000000000F /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B110000000000000010 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		EEAC0B110000000000000011 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		AA0000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* StepStampFriendsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampFriendsPlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000002 /* StepStampViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampViewController.swift; sourceTree = "<group>"; };
@@ -78,6 +87,7 @@
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
+				EEAC0B110000000000000000 /* InfoPlist.strings */,
 				504EC3131FED79650016851F /* Info.plist */,
 				AA0000000000000000000004 /* PrivacyInfo.xcprivacy */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
@@ -131,6 +141,13 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				tr,
+				de,
+				fr,
+				es,
+				it,
+				ru,
+				ar,
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -151,6 +168,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EEAC0B110000000000000001 /* InfoPlist.strings in Resources */,
 				BB0000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */,
 				504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */,
 				50B271D11FEDC1A000F3C39B /* public in Resources */,
@@ -178,6 +196,21 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
+		EEAC0B110000000000000000 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				EEAC0B1100000000000000A /* en */,
+				EEAC0B1100000000000000B /* tr */,
+				EEAC0B1100000000000000C /* de */,
+				EEAC0B1100000000000000D /* fr */,
+				EEAC0B1100000000000000E /* es */,
+				EEAC0B1100000000000000F /* it */,
+				EEAC0B110000000000000010 /* ru */,
+				EEAC0B110000000000000011 /* ar */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
 			isa = PBXVariantGroup;
 			children = (

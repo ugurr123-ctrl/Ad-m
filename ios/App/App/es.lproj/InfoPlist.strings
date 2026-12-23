@@ -1,0 +1,5 @@
+"NSMotionUsageDescription" = "StepStamp lee el recuento de pasos del iPhone para mostrar tu actividad en este dispositivo.";
+"NSLocationWhenInUseUsageDescription" = "StepStamp registra tu ruta durante un entrenamiento que tú inicias.";
+"NSCameraUsageDescription" = "Haz fotos para añadirlas a una tarjeta con tu ruta y distancia.";
+"NSPhotoLibraryUsageDescription" = "Elige una foto para la historia de tu entrenamiento.";
+"NSPhotoLibraryAddUsageDescription" = "Guarda la imagen de tu entrenamiento si decides exportarla.";

@@ -22,3 +22,13 @@ export const LANGUAGES: LanguageMeta[] = [
 export function getLanguageMeta(code: LanguageCode): LanguageMeta {
   return LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
 }
+
+/** Resolve the first supported device language; saved in-app choices still win. */
+export function deviceLanguage(preferences: readonly string[]): LanguageCode {
+  for (const preference of preferences) {
+    const primary = preference.trim().split(/[-_]/)[0]?.toLowerCase();
+    const match = LANGUAGES.find(({ code }) => code === primary);
+    if (match) return match.code;
+  }
+  return 'en';
+}

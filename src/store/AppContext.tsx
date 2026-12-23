@@ -1,3 +1,4 @@
+import { deviceLanguage } from '../i18n/types';
 import { useDeviceSteps, type DeviceSteps } from '../native/useDeviceSteps';
 import { isAppBackup } from './validateBackup';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';

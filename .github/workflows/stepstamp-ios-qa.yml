@@ -1,0 +1,69 @@
+name: StepStamp unsigned iOS QA
+on:
+  push:
+    branches: ['qa/stepstamp-release-488ca37']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stepstamp-ios-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ios-qa:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Verify toolchain and prepare web assets
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm test
+          npm run ios:prepare
+          plutil -lint ios/App/App/Info.plist ios/App/App/PrivacyInfo.xcprivacy
+          for f in ios/App/App/*.lproj/InfoPlist.strings; do plutil -lint "$f"; done
+      - name: Build unsigned iPhone device and simulator targets
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/stepstamp-device.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-device.log"; exit 1; }
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/stepstamp-simulator.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-simulator.log"; exit 1; }
+          test -f build/device/Build/Products/Release-iphoneos/App.app/PrivacyInfo.xcprivacy
+          for l in ar de en es fr it ru tr; do test -f "build/device/Build/Products/Release-iphoneos/App.app/$l.lproj/InfoPlist.strings"; done
+      - name: Launch app and capture a clean iPhone simulator screenshot
+        run: |
+          set -euo pipefail
+          type_id="$(xcrun simctl list devicetypes --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0)); const m=d.devicetypes.find(x=>x.name==="iPhone 17 Pro Max")||d.devicetypes.find(x=>x.name==="iPhone 16 Pro Max"); if(!m)process.exit(1); process.stdout.write(m.identifier)')"
+          runtime="$(xcrun simctl list runtimes --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0)); const m=d.runtimes.filter(x=>x.isAvailable&&x.identifier.includes(".iOS-")).sort((a,b)=>b.version.localeCompare(a.version,"en",{numeric:true}))[0]; if(!m)process.exit(1); process.stdout.write(m.identifier)')"
+          sim="$(xcrun simctl create StepStampQA "$type_id" "$runtime")"
+          xcrun simctl boot "$sim"
+          xcrun simctl bootstatus "$sim" -b
+          xcrun simctl status_bar "$sim" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
+          mkdir -p screenshots
+          for language in en tr de fr es it ru ar; do
+            xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
+            xcrun simctl uninstall "$sim" com.ugurbilgin.stepstamp
+            xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
+            xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
+            sleep 4
+            xcrun simctl io "$sim" screenshot "screenshots/StepStamp-onboarding-$language.png"
+          done
+      - name: Save QA screenshots and Xcode logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: stepstamp-unsigned-ios-qa
+          retention-days: 7
+          path: |
+            screenshots/
+            ${{ runner.temp }}/stepstamp-device.log
+            ${{ runner.temp }}/stepstamp-simulator.log
