@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { canLoadRemoteMapTiles } from '../workout/remoteMapPolicy';
 import { useId, useMemo, useState } from 'react';
 
 type RoutePoint = { lat: number; lon: number; segment: number };
@@ -55,7 +57,11 @@ export function RunRouteMap({ points, locale = 'tr-TR' }: RouteProps) {
   const routeKey = routeStart ? `${routeStart.x},${routeStart.y},${routeStart.segment}` : '';
   // Only an explicit click enables tiles, and not for the next newly started route.
   const [enabledKey, setEnabledKey] = useState<string | null>(null);
-  const canLoadMap = typeof window !== 'undefined' && window.location.protocol === 'https:';
+  const canLoadMap = canLoadRemoteMapTiles({
+    enabled: import.meta.env.VITE_STEPSTAMP_ONLINE_MAP === '1',
+    native: Capacitor.isNativePlatform(),
+    protocol: typeof window !== 'undefined' ? window.location.protocol : undefined,
+  });
   const mapEnabled = !!routeKey && enabledKey === routeKey && canLoadMap;
   const view = useMemo(() => createView(route), [route]);
   const plot = (p: MappedPoint) => [p.x * view.world - view.originX, p.y * view.world - view.originY];
