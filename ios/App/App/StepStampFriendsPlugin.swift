@@ -16,7 +16,7 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
 public class StepStampFriendsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "StepStampFriendsPlugin"
     public let jsName = "StepStampFriends"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "request", returnType: CAPPluginReturnPromise)
     ]
