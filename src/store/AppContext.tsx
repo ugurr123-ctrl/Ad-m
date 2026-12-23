@@ -304,7 +304,6 @@ interface AppContextValue {
   enableHealthMetricAndSync: (metricId: 'steps' | 'heart_rate' | 'sleep') => void;
   importHealthExportFile: (rawText: string, fileName: string) => boolean;
   addSteps: (delta: number, floorsDelta?: number) => void;
-  importHistoricalSteps: () => void;
   cheerFriend: (id: string) => void;
   toggleGroupMembership: (id: string) => void;
   createGroup: (name: string, tagline: string) => void;
@@ -578,10 +577,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }),
           };
         }),
-
-      importHistoricalSteps: () => {
-        showToast(activeLang==='tr'?'Geçmiş adımlar için gerçek bir veri dosyası seç. Örnek veri eklenmedi.':'Choose a real data file to import past steps. No sample data was added.');
-      },
 
       cheerFriend: (id) => {
         setState((prev) => ({

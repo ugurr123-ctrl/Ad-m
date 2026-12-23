@@ -1,11 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
   Award,
   ChevronDown,
-  ChevronRight,
   Footprints,
-  Heart,
+  FileUp,
   Layers,
   Lock,
   Star,
@@ -78,7 +77,8 @@ export const InsightsAwardsView: React.FC<InsightsAwardsViewProps> = ({
   initialSubTab = 'insights',
   onOpenSettings,
 }) => {
-  const { state, lang, locale, t, formatNum, importHistoricalSteps } = useApp();
+  const { state, lang, locale, t, formatNum, importHealthExportFile } = useApp();
+  const healthInput = useRef<HTMLInputElement>(null);
   const [subTab, setSubTab] = useState<'insights' | 'awards'>(initialSubTab);
   const [metric, setMetric] = useState<InsightMetric>('steps');
   const [trendRange, setTrendRange] = useState<RangeTab>('7g');
@@ -354,29 +354,35 @@ export const InsightsAwardsView: React.FC<InsightsAwardsViewProps> = ({
             <p className="text-sm text-[var(--text-muted)] mt-0.5">{t('ins.subtitle')}</p>
           </div>
 
-          {!state.importedStepsDone && (
-            <button
-              type="button"
-              onClick={importHistoricalSteps}
-              className="w-full surface-card rounded-2xl p-4 flex items-center justify-between gap-3 hover:border-[var(--accent)] transition-colors"
-            >
-              <span className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-rose-500/10 flex items-center justify-center">
-                  <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />
-                </span>
-                <span className="text-sm font-semibold">{t('ins.importBanner')}</span>
-              </span>
-              <span className="flex items-center gap-2">
-                <span
-                  className="w-6 h-6 rounded-full text-xs font-mono-num font-bold flex items-center justify-center"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                >
-                  1
-                </span>
-                <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
-              </span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => healthInput.current?.click()}
+            className="w-full surface-card rounded-2xl p-4 flex items-center gap-3 text-start hover:border-[var(--accent)] transition-colors"
+          >
+            <span className="w-9 h-9 shrink-0 rounded-xl flex items-center justify-center surface-subtle" style={{ color: 'var(--accent)' }}>
+              <FileUp className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold">{t('ins.importBanner')}</span>
+              <span className="block text-xs text-[var(--text-muted)]">{t('ins.importFileFormat')}</span>
+            </span>
+          </button>
+          <input ref={healthInput} type="file" accept=".xml,.json,application/xml,application/json"
+            className="hidden" onChange={async (event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (!file) return;
+              try {
+                if (file.size > 30_000_000) {
+                  importHealthExportFile('', file.name);
+                  return;
+                }
+                importHealthExportFile(await file.text(), file.name);
+              } catch {
+                importHealthExportFile('', file.name);
+              }
+            }}
+          />
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 1. My Day */}
