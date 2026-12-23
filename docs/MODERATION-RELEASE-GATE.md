@@ -1,0 +1,9 @@
+# StepStamp moderation release gate
+
+The server flag STEPSTAMP_MODERATION_ENABLED defaults to 0. Enable only after a publisher names an operator responsible for reviewing reports, responding through the published help channel, and exercising access/deletion. No outbound notifications or automatic review are implemented. The app says only that a report was recorded after a successful server response.
+
+With the flag on, signed-in GET /api/friends includes moderationVersion:1 and the caller's own blockedFriends. Old or disabled servers never lead the app to display fake Block/Report controls. Block removes the relationship and both directions of sharing in one transaction, and prevents new acceptance until removed; unblocking does not recreate sharing. Existing blocks are still enforced if report capability is temporarily disabled.
+
+Reports include only the reporter account ID, reported account ID, fixed reason (harassment/spam/other), and a timestamp. They accept no text, attachment, health, or location. Reports deduplicate by reporter/peer and expire after 30 days; account deletion cascades related records. No report is copied into the durable account backup. Existing blocks are copied alongside friendships, without restoring any snapshots, credentials beyond existing account verifiers, session, invite or report data.
+
+Operator QA before go-live: exercise two synthetic accounts on a staging endpoint; inspect only the isolated queue; verify deterministic blocked and account deletion behavior, acknowledgment, abuse handling and support escalation; confirm clear response ownership and actual reverse-proxy logging/backup policy. Apple 1.2 applicability requires editorial review of user-contributed names etc.; report/block are not a substitute for filtering and timely moderation when required.

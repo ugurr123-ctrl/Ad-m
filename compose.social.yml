@@ -11,6 +11,7 @@ services:
     environment:
       STEPSTAMP_ORIGIN: "${STEPSTAMP_ORIGIN:?Set the public HTTPS origin}"
       STEPSTAMP_TRUST_PROXY: "1"
+      STEPSTAMP_MODERATION_ENABLED: "${STEPSTAMP_MODERATION_ENABLED:-0}"
     ports:
       - "127.0.0.1:8791:8787"
     volumes:

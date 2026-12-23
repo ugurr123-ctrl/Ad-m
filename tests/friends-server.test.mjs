@@ -405,3 +405,47 @@ test('single-use recovery rotates code and password, revokes all sessions and ou
     assert.equal((await post(a,'/login',{...account,password:nextPassword})).status,200);
   }finally{await app.close();}
 });
+
+test('moderation capability stores minimal reports and atomically blocks both directions', async () => {
+  const temp = await mkdtemp(join(tmpdir(),'stepstamp-moderation-'));
+  const dbPath = join(temp,'safety.sqlite');
+  const time = Date.now();
+  const app = await start({dbPath,now:()=>time,moderationEnabled:true});
+  try {
+    const a=app.client(), b=app.client(), c=app.client();
+    const pa=(await post(a,'/profile',{name:'QA Reporter'})).data.profile;
+    const pb=(await post(b,'/profile',{name:'QA Peer'})).data.profile;
+    await post(c,'/profile',{name:'QA Other'});
+    const p='/links/'+pb.id;
+    assert.equal((await a.call('GET','')).data.moderationVersion,1);
+    assert.equal((await post(a,p+'/block')).status,404);
+    assert.equal((await post(c,p+'/report',{reason:'spam'})).status,404);
+    const invite=(await post(b,'/invites')).data;
+    assert.equal((await post(a,'/invites/accept',invite)).status,200);
+    assert.equal((await b.call('PUT','/links/'+pa.id+'/location',{lat:39,lon:30})).status,200);
+    assert.equal((await post(a,p+'/report',{reason:'spam',message:'not accepted'})).status,400);
+    assert.equal((await post(a,p+'/report',{reason:'spam'})).status,202);
+    assert.equal((await post(a,p+'/report',{reason:'harassment'})).status,202);
+    assert.equal((await post(a,p+'/block')).status,200);
+    const banned=(await a.call('GET','')).data;
+    const peer=(await b.call('GET','')).data;
+    assert.deepEqual(banned.blockedFriends,[pb]); assert.deepEqual(peer.blockedFriends,[]);
+    assert.deepEqual(banned.friends,[]); assert.deepEqual(peer.friends,[]);
+    assert.equal((await b.call('PUT','/links/'+pa.id+'/location',{lat:39,lon:30})).status,404);
+    for (const [issuer,receiver] of [[a,b],[b,a]]) {
+      const blocked=(await post(issuer,'/invites')).data;
+      assert.equal((await post(receiver,'/invites/preview',blocked)).status,404);
+      assert.equal((await post(receiver,'/invites/accept',blocked)).status,404);
+    }
+    assert.equal((await b.call('DELETE','/links/'+pa.id+'/block')).status,404);
+    assert.equal((await a.call('DELETE',p+'/block')).status,200);
+    assert.deepEqual((await a.call('GET','')).data.friends,[]);
+    const next=(await post(b,'/invites')).data;
+    assert.equal((await post(a,'/invites/accept',next)).status,200);
+    const db=new DatabaseSync(dbPath,{readOnly:true});
+    try {
+      assert.deepEqual(db.prepare('SELECT owner,peer,reason,created FROM friend_report').all().map(x=>({...x})),[{owner:pa.id,peer:pb.id,reason:'spam',created:time}]);
+      assert.equal(db.prepare('SELECT COUNT(*) n FROM friend_snapshot').get().n,0);
+    } finally { db.close(); }
+  } finally { await app.close(); await rm(temp,{recursive:true,force:true}); }
+});

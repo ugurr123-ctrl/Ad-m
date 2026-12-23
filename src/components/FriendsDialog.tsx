@@ -5,6 +5,97 @@ import { FriendError, friendsApi, getRetainedInvite, inviteHref, pastedFriendTok
 import { friendCopy, type FriendCopy } from '../friends/copy';
 import { approximateCurrentLocation, LocationError, mapHref, recordedDaySteps, type DaySteps, type DeviceStepSource } from '../friends/share';
 
+const safetyCopy = {
+  "tr": [
+    "Engelle",
+    "Engeli kaldır",
+    "Engellenenler",
+    "Bildir",
+    "Taciz",
+    "İstenmeyen ileti",
+    "Diğer",
+    "Bağlantı ve paylaşımlar kapanır.",
+    "Rapor kaydedildi."
+  ],
+  "en": [
+    "Block",
+    "Unblock",
+    "Blocked people",
+    "Report",
+    "Harassment",
+    "Spam",
+    "Other",
+    "This removes the friendship and all shares.",
+    "Report recorded."
+  ],
+  "de": [
+    "Blockieren",
+    "Entsperren",
+    "Blockierte Personen",
+    "Melden",
+    "Belästigung",
+    "Spam",
+    "Sonstiges",
+    "Die Freundschaft und Freigaben enden.",
+    "Meldung gespeichert."
+  ],
+  "fr": [
+    "Bloquer",
+    "Débloquer",
+    "Personnes bloquées",
+    "Signaler",
+    "Harcèlement",
+    "Spam",
+    "Autre",
+    "Cela met fin à l’amitié et aux partages.",
+    "Signalement enregistré."
+  ],
+  "es": [
+    "Bloquear",
+    "Desbloquear",
+    "Personas bloqueadas",
+    "Denunciar",
+    "Acoso",
+    "Spam",
+    "Otro",
+    "Se eliminan la amistad y los datos compartidos.",
+    "Denuncia registrada."
+  ],
+  "it": [
+    "Blocca",
+    "Sblocca",
+    "Persone bloccate",
+    "Segnala",
+    "Molestie",
+    "Spam",
+    "Altro",
+    "L’amicizia e le condivisioni vengono rimosse.",
+    "Segnalazione registrata."
+  ],
+  "ru": [
+    "Заблокировать",
+    "Разблокировать",
+    "Заблокированные",
+    "Пожаловаться",
+    "Домогательства",
+    "Спам",
+    "Другое",
+    "Дружба и обмен будут прекращены.",
+    "Жалоба сохранена."
+  ],
+  "ar": [
+    "حظر",
+    "إلغاء الحظر",
+    "الأشخاص المحظورون",
+    "إبلاغ",
+    "مضايقة",
+    "رسائل مزعجة",
+    "أخرى",
+    "يؤدي هذا إلى إلغاء الصداقة والمشاركة.",
+    "تم تسجيل البلاغ."
+  ]
+};
+
 const button = 'min-h-[44px] rounded-xl px-3.5 text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed';
 const secondary = button + ' surface-subtle border border-[var(--border-hairline)] hover:border-[var(--border-strong)]';
 const field = 'w-full min-w-0 min-h-[46px] rounded-xl surface-subtle border border-[var(--border-hairline)] px-3 text-base sm:text-sm';
@@ -58,6 +149,9 @@ async function validOwnInvite(invite: FriendInvite, signal?: AbortSignal): Promi
 export function FriendsDialog({token,onClose,onInvite}: {token:string|null; onClose:()=>void; onInvite:(token:string)=>void}) {
   const { lang, locale, state, formatNum, deviceSteps } = useApp() as ReturnType<typeof useApp> & {deviceSteps?:DeviceStepSource};
   const c = friendCopy(lang);
+  const safe = safetyCopy[lang];
+  const [safetyAction,setSafetyAction] = useState<{id:string; kind:'block'|'report'}|null>(null);
+  const [reportReason,setReportReason] = useState<'harassment'|'spam'|'other'>('harassment');
   const titleId = useId();
   const nameId = useId();
   const linkId = useId();
@@ -482,6 +576,32 @@ export function FriendsDialog({token,onClose,onInvite}: {token:string|null; onCl
                           {remove !== friend.id && <button type="button" aria-label={c.remove+': '+friend.name} disabled={busy} className={secondary} onClick={()=>setRemove(friend.id)}>{c.remove}</button>}
                         </div>
                         {remove !== friend.id && personSharing(friend)}
+                        {data.moderationVersion === 1 && <div className="mt-2 space-y-2">
+                          {safetyAction?.id !== friend.id ? <div className="flex flex-wrap gap-2">
+                            <button type="button" disabled={busy} className={secondary} onClick={()=>setSafetyAction({id:friend.id,kind:'block'})}>{safe[0]}</button>
+                            <button type="button" disabled={busy} className={secondary} onClick={()=>{setReportReason('harassment');setSafetyAction({id:friend.id,kind:'report'});}}>{safe[3]}</button>
+                          </div> : <>
+                            {safetyAction.kind === 'block' ? <p className="text-sm">{safe[7]}</p> : <select aria-label={safe[3]} className={field} value={reportReason} onChange={e=>setReportReason(e.target.value as typeof reportReason)}>
+                              <option value="harassment">{safe[4]}</option>
+                              <option value="spam">{safe[5]}</option>
+                              <option value="other">{safe[6]}</option>
+                            </select>}
+                            <div className="flex flex-wrap gap-2">
+                              <button type="button" disabled={busy} className={secondary} onClick={()=>setSafetyAction(null)}>{c.dismiss}</button>
+                              <button type="button" disabled={busy} className={button} style={primaryStyle} onClick={()=>void perform(async()=>{
+                                if (safetyAction.kind === 'block') {
+                                  await friendsApi.block(friend.id);
+                                  setConfirmation(null);
+                                  setData(old=>({...old,friends:old.friends.filter(p=>p.id!==friend.id),outgoing:old.outgoing?.filter(p=>p.id!==friend.id),blockedFriends:[...(old.blockedFriends ?? []),{id:friend.id,name:friend.name}]}));
+                                } else {
+                                  await friendsApi.report(friend.id,reportReason);
+                                  setNotice(safe[8]);
+                                }
+                                setSafetyAction(null);
+                              })}>{safetyAction.kind === 'block' ? safe[0] : safe[3]}</button>
+                            </div>
+                          </>}
+                        </div>}
                         {remove === friend.id && (
                           <div className="mt-2 space-y-2">
                             <p className="text-sm">{c.removeQuestion}</p>
@@ -501,6 +621,16 @@ export function FriendsDialog({token,onClose,onInvite}: {token:string|null; onCl
                 </section>
                 <details className="rounded-xl surface-subtle p-3.5">
                   <summary className="cursor-pointer text-sm font-semibold">{c.settings}</summary>
+                  {data.moderationVersion === 1 && !!data.blockedFriends?.length && <div className="space-y-2 pt-3">
+                    <h4 className="font-semibold text-sm">{safe[2]}</h4>
+                    {data.blockedFriends.map(person=><div className="flex items-center justify-between gap-2" key={person.id}>
+                      <span className="text-sm break-words min-w-0">{person.name}</span>
+                      <button type="button" disabled={busy} className={secondary} onClick={()=>void perform(async()=>{
+                        await friendsApi.unblock(person.id);
+                        setData(old=>({...old,blockedFriends:old.blockedFriends?.filter(p=>p.id!==person.id)}));
+                      })}>{safe[1]}</button>
+                    </div>)}
+                  </div>}
                   <p className="pt-3 text-sm break-words">{c.me} <strong>{data.profile.name}</strong></p>
                   <p className="pt-1 text-xs leading-relaxed text-[var(--text-secondary)]">{c.browser}</p>
                   <p className="pt-2 text-sm">{c.handle}: <strong>{data.account?.handle}</strong></p>

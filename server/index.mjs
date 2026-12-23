@@ -123,6 +123,22 @@ function openStore(path) {
     ) STRICT;
     CREATE INDEX IF NOT EXISTS friend_snapshot_expires ON friend_snapshot(expires);
     CREATE INDEX IF NOT EXISTS friend_snapshot_hi ON friend_snapshot(hi);
+    CREATE TABLE IF NOT EXISTS friend_block (
+      owner TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      peer TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      PRIMARY KEY(owner,peer),
+      CHECK(owner <> peer)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS friend_block_peer ON friend_block(peer);
+    CREATE TABLE IF NOT EXISTS friend_report (
+      owner TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      peer TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL CHECK(reason IN ('harassment','spam','other')),
+      created INTEGER NOT NULL,
+      PRIMARY KEY(owner,peer),
+      CHECK(owner <> peer)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS friend_report_created ON friend_report(created);
   `);
   return db;
 }
@@ -154,7 +170,7 @@ async function jsonBody(req) {
 
 export function createStepStampServer({
   dbPath = ':memory:', dist = 'dist', origin = null, production = false,
-  now = Date.now, trustProxy = false
+  now = Date.now, trustProxy = false, moderationEnabled = false
 } = {}) {
   if (origin) {
     const parsed = new URL(origin);
@@ -258,6 +274,9 @@ export function createStepStampServer({
       if (get('SELECT attempts FROM auth_throttle WHERE bucket=?',bucket).attempts>cap) throw error(429,'auth_limited');
     }
   };
+  const blocked = (a,b) => !!get(
+    'SELECT 1 FROM friend_block WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)',
+    a,b,b,a);
   const clean = time => {
     store.exec('BEGIN IMMEDIATE');
     try {
@@ -266,6 +285,7 @@ export function createStepStampServer({
       sql('DELETE FROM invites WHERE created < ?',time-INVITE_TTL);
       sql('DELETE FROM friend_snapshot WHERE expires <= ?',time);
       sql('DELETE FROM auth_throttle WHERE expires <= ?',time);
+      sql('DELETE FROM friend_report WHERE created <= ?',time - 30*DAY);
       store.exec('COMMIT');
     } catch(e) { store.exec('ROLLBACK'); throw e; }
   };
@@ -299,7 +319,11 @@ export function createStepStampServer({
         WHERE (f.lo=? OR f.hi=?) AND p.expires>?
         ORDER BY p.name,p.id`, profile.id, profile.id, profile.id, time) : [];
       const account = profile ? {handle:get('SELECT handle FROM profiles WHERE id=?',profile.id).handle} : null;
-      if (!profile || !friends.length) return send(res,200,{profile,friends,...(account ? {account} : {})});
+      const moderation = profile && moderationEnabled ? {
+        moderationVersion:1,
+        blockedFriends:list('SELECT p.id,p.name FROM friend_block b JOIN profiles p ON p.id=b.peer WHERE b.owner=? AND p.expires>? ORDER BY p.name,p.id',profile.id,time),
+      } : {};
+      if (!profile || !friends.length) return send(res,200,{profile,friends,...moderation,...(account ? {account} : {})});
       const peers = new Map(friends.map((friend)=>[friend.id,friend]));
       const outgoing = new Map();
       const shared = list(`
@@ -318,7 +342,7 @@ export function createStepStampServer({
           peer[row.kind === 'steps' ? 'sharedSteps' : 'sharedLocation'] = snapshot;
         }
       }
-      return send(res,200,{profile,friends,account,...(outgoing.size ? {outgoing:[...outgoing.values()]} : {})});
+      return send(res,200,{profile,friends,account,...moderation,...(outgoing.size ? {outgoing:[...outgoing.values()]} : {})});
     }
     if (method === 'POST' && (path === '/register' || path === '/login' || path === '/recover')) {
       const body = await jsonBody(req);
@@ -420,11 +444,16 @@ export function createStepStampServer({
         SELECT p.id,p.name,i.expires FROM invites i JOIN profiles p ON p.id=i.owner
         WHERE i.token_hash=? AND i.expires>? AND i.used=0 AND p.expires>?`, hash, time, time);
       if (!preview) throw error(404, 'invite_invalid');
-      if (!invitedProfile) return send(res,200,{name:preview.name,expiresAt:new Date(preview.expires).toISOString()});
+      if (!invitedProfile) {
+        const viewer = player(req,time);
+        if (viewer && blocked(viewer.id,preview.id)) throw error(404,'invite_invalid');
+        return send(res,200,{name:preview.name,expiresAt:new Date(preview.expires).toISOString()});
+      }
       if (preview.id === invitedProfile.id) throw error(409, 'self_invite');
       const pair = edge(preview.id, invitedProfile.id);
       store.exec('BEGIN IMMEDIATE');
       try {
+        if (blocked(preview.id,invitedProfile.id)) throw error(404,'invite_invalid');
         if (get('SELECT 1 FROM friendship WHERE lo=? AND hi=?', ...pair)) throw error(409, 'already_friends');
         if (friendCount(preview.id) >= 100 || friendCount(invitedProfile.id) >= 100) throw error(409, 'friend_limit');
         if (!sql('UPDATE invites SET used=1 WHERE token_hash=? AND used=0 AND expires>?', hash, time).changes) throw error(404, 'invite_invalid');
@@ -432,6 +461,42 @@ export function createStepStampServer({
         store.exec('COMMIT');
       } catch (e) { store.exec('ROLLBACK'); throw e; }
       return send(res,200,{friend:{id:preview.id,name:preview.name}});
+    }
+    const safety = path.match(/^\/links\/([^/]+)\/(block|report)$/);
+    if (safety && (method === 'POST' || (method === 'DELETE' && safety[2] === 'block'))) {
+      if (!moderationEnabled) throw error(404,'not_found');
+      const [,other,action] = safety;
+      const body = method === 'POST' ? await jsonBody(req) : null;
+      const profile = required(req,time);
+      if (!ID.test(other) || profile.id === other) throw error(404,'friend_not_found');
+      const pair = edge(profile.id,other);
+      store.exec('BEGIN IMMEDIATE');
+      try {
+        const ownBlock = get('SELECT 1 FROM friend_block WHERE owner=? AND peer=?',profile.id,other);
+        if (method === 'DELETE') {
+          if (!ownBlock) throw error(404,'friend_not_found');
+          sql('DELETE FROM friend_block WHERE owner=? AND peer=?',profile.id,other);
+        } else {
+          if (!get('SELECT 1 FROM friendship WHERE lo=? AND hi=?',...pair) && !ownBlock)
+            throw error(404,'friend_not_found');
+          if (action === 'block') {
+            sql('INSERT OR IGNORE INTO friend_block VALUES(?,?)',profile.id,other);
+            // Foreign key cascade revokes all shares in both directions.
+            sql('DELETE FROM friendship WHERE lo=? AND hi=?',...pair);
+          } else {
+            if (!body || Object.keys(body).length !== 1 || !['harassment','spam','other'].includes(body.reason))
+              throw error(400,'report_reason_invalid');
+            const existing=get('SELECT 1 FROM friend_report WHERE owner=? AND peer=?',profile.id,other);
+            if (!existing) {
+              if (get('SELECT count(*) n FROM friend_report WHERE owner=? AND created>?',profile.id,time-DAY).n >= 10)
+                throw error(429,'rate_limited');
+              sql('INSERT INTO friend_report VALUES(?,?,?,?)',profile.id,other,body.reason,time);
+            }
+          }
+        }
+        store.exec('COMMIT');
+      } catch(e) { store.exec('ROLLBACK'); throw e; }
+      return send(res,action === 'report' ? 202 : 200,{ok:true});
     }
     const sharing = path.match(/^\/links\/([^/]+)\/(steps|location)$/);
     if (sharing && (method === 'PUT' || method === 'DELETE')) {
@@ -537,9 +602,9 @@ export function createStepStampServer({
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { HOST = '127.0.0.1', PORT = '8787', NODE_ENV, STEPSTAMP_ORIGIN, STEPSTAMP_DB = './data/stepstamp.sqlite', STEPSTAMP_TRUST_PROXY } = process.env;
+  const { HOST = '127.0.0.1', PORT = '8787', NODE_ENV, STEPSTAMP_ORIGIN, STEPSTAMP_DB = './data/stepstamp.sqlite', STEPSTAMP_TRUST_PROXY, STEPSTAMP_MODERATION_ENABLED } = process.env;
   // For a fresh SQLite DB and sidecars, default files to owner-only access.
   process.umask(0o077);
-  createStepStampServer({dbPath:STEPSTAMP_DB, origin:STEPSTAMP_ORIGIN, production:NODE_ENV==='production', trustProxy:STEPSTAMP_TRUST_PROXY === '1'})
+  createStepStampServer({dbPath:STEPSTAMP_DB, origin:STEPSTAMP_ORIGIN, production:NODE_ENV==='production', trustProxy:STEPSTAMP_TRUST_PROXY === '1', moderationEnabled:STEPSTAMP_MODERATION_ENABLED === '1'})
     .listen(Number(PORT), HOST, () => console.log(`StepStamp listening on ${HOST}:${PORT}`));
 }

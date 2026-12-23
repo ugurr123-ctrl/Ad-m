@@ -109,6 +109,12 @@ public class StepStampFriendsPlugin: CAPPlugin, CAPBridgedPlugin {
         if path.range(of: "^/links/[0-9A-Fa-f-]{36}/(steps|location)$", options: .regularExpression) != nil {
             return ["PUT","DELETE"].contains(method)
         }
+        if path.range(of: "^/links/[0-9A-Fa-f-]{36}/block$", options: .regularExpression) != nil {
+            return ["POST","DELETE"].contains(method)
+        }
+        if path.range(of: "^/links/[0-9A-Fa-f-]{36}/report$", options: .regularExpression) != nil {
+            return method == "POST"
+        }
         return false
     }
     @objc public func request(_ call: CAPPluginCall) {

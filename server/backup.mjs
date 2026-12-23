@@ -25,10 +25,14 @@ try {
   for(const a of accounts){accountInsert.run(a.id,a.name,a.handle,a.password_salt,a.password_hash,a.recovery_hash,a.expires); ids.add(a.id);}
   const linkInsert=output.prepare('INSERT INTO friendship VALUES(?,?)');
   for(const f of input.prepare('SELECT lo,hi FROM friendship').all()) if(ids.has(f.lo)&&ids.has(f.hi)) linkInsert.run(f.lo,f.hi);
+  if(input.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='friend_block'").get()){
+    const blockInsert=output.prepare('INSERT INTO friend_block VALUES(?,?)');
+    for(const block of input.prepare('SELECT owner,peer FROM friend_block').all()) if(ids.has(block.owner)&&ids.has(block.peer)) blockInsert.run(block.owner,block.peer);
+  }
   output.exec('COMMIT');
   if(output.prepare('PRAGMA integrity_check').get().integrity_check!=='ok') throw Error('Backup integrity check failed');
   output.close(); output=undefined;
   chmodSync(partial,0o600); renameSync(partial,dest);
-  console.log('Backup complete; only active accounts and friendships.');
+  console.log('Backup complete; only active accounts, friendships and blocks.');
 } catch(e) { if(output) output.close(); rmSync(partial,{force:true}); throw e; }
 finally {input.close();}

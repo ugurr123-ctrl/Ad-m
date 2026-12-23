@@ -1,7 +1,7 @@
 name: StepStamp unsigned iOS QA
 on:
   push:
-    branches: ['qa/stepstamp-release-488ca37']
+    branches: ['qa/stepstamp-release-488ca37', 'qa/stepstamp-moderation-043d9d7']
   workflow_dispatch:
 permissions:
   contents: read

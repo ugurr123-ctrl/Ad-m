@@ -4,7 +4,7 @@ export interface SharedSteps {steps:number; day:string; expiresAt:string | numbe
 export interface SharedLocation {lat:number; lon:number; expiresAt:string | number}
 export interface SocialFriend extends FriendProfile {sharedSteps?:SharedSteps; sharedLocation?:SharedLocation}
 export interface OutgoingShare {id:string; steps?:SharedSteps; location?:SharedLocation}
-export interface FriendState {profile: FriendProfile | null; friends: SocialFriend[]; outgoing?:OutgoingShare[]; account?:{handle:string}}
+export interface FriendState {profile: FriendProfile | null; friends: SocialFriend[]; outgoing?:OutgoingShare[]; moderationVersion?:1; blockedFriends?:FriendProfile[]; account?:{handle:string}}
 export interface FriendInvite {token: string; expiresAt: string | number}
 export interface InvitePreview {name: string; expiresAt: string | number}
 
@@ -74,6 +74,9 @@ export const friendsApi = {
   accept: (token: string) => call<{friend: FriendProfile}>('/invites/accept', 'POST', {token}),
   revoke: (token: string) => call<void>('/invites/revoke', 'POST', {token}),
   remove: (id: string) => call<void>(linkPath(id), 'DELETE'),
+  block: (id:string) => call<void>(linkPath(id) + '/block', 'POST', {}),
+  unblock: (id:string) => call<void>(linkPath(id) + '/block', 'DELETE'),
+  report: (id:string, reason:'harassment'|'spam'|'other') => call<void>(linkPath(id) + '/report', 'POST', {reason}),
   shareSteps: (id:string, data:{steps:number; day:string}) => call<{steps:SharedSteps}>(linkPath(id) + '/steps', 'PUT', data),
   shareLocation: (id:string, data:{lat:number; lon:number}) => call<{location:SharedLocation}>(linkPath(id) + '/location', 'PUT', data),
   stopShare: (id:string, kind:'steps'|'location') => call<void>(linkPath(id) + '/' + kind, 'DELETE'),

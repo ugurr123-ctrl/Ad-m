@@ -36,6 +36,41 @@ import { getLanguageMeta, LANGUAGES } from '../i18n';
 import { ThemeMode } from '../types';
 import { HealthAccessPanel } from './HealthAccessPanel';
 
+const SUPPORT_CONTACT = {
+  "tr": [
+    "Yayıncı desteği",
+    "E-postaya sağlık kayıtlarını, konumunu veya kurtarma kodunu ekleme."
+  ],
+  "en": [
+    "Publisher support",
+    "Never include health records, locations, or recovery codes in your email."
+  ],
+  "de": [
+    "Support des Herausgebers",
+    "Sende keine Gesundheitsdaten, Standorte oder Wiederherstellungscodes per E-Mail."
+  ],
+  "fr": [
+    "Assistance de l’éditeur",
+    "Ne joignez pas de données de santé, de positions ni de codes de récupération à votre courriel."
+  ],
+  "es": [
+    "Soporte del editor",
+    "No incluyas datos de salud, ubicaciones ni códigos de recuperación en el correo."
+  ],
+  "it": [
+    "Assistenza dell’editore",
+    "Non includere dati sanitari, posizioni o codici di recupero nella tua email."
+  ],
+  "ru": [
+    "Поддержка издателя",
+    "Не отправляйте по электронной почте медицинские данные, координаты и коды восстановления."
+  ],
+  "ar": [
+    "دعم الناشر",
+    "لا ترسل سجلات الصحة أو المواقع أو رموز الاسترداد بالبريد الإلكتروني."
+  ]
+};
+
 interface SettingsDrawerProps {
   open: boolean;
   onClose: () => void;
@@ -82,7 +117,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
   const [rating, setRating] = useState(5);
   const [stickerTheme, setStickerTheme] = useState<'jade' | 'gold' | 'sakura'>('jade');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [supportMessage, setSupportMessage] = useState('');
   const [communityTab, setCommunityTab] = useState<'blog' | 'instagram' | 'x'>('blog');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -668,32 +702,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                 })}
               </div>
 
-              <form
-                className="surface-card rounded-2xl p-4 space-y-3"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!supportMessage.trim()) return;
-                  setSupportMessage('');
-                  showToast(t('set.sendMessage'));
-                }}
-              >
-                <p className="text-sm font-bold">{t('set.supportFormTitle')}</p>
-                <textarea
-                  rows={3}
-                  value={supportMessage}
-                  onChange={(e) => setSupportMessage(e.target.value)}
-                  placeholder={t('set.supportPlaceholder')}
-                  className="w-full p-3 rounded-xl surface-subtle border border-[var(--border-hairline)] text-sm resize-none"
-                />
-                <button
-                  type="submit"
-                  className="w-full min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{t('set.sendMessage')}</span>
-                </button>
-              </form>
+              <div className="surface-card rounded-2xl p-4 space-y-3">
+                <p className="text-sm font-bold">{t('set.support')}</p>
+                <div className="flex flex-col gap-2 text-sm underline underline-offset-2">
+                  <a href="https://stepstamp-31-77-112-232.sslip.io/support" target="_blank" rel="noreferrer">{t('set.support')} · StepStamp</a>
+                  <a href="https://stepstamp-31-77-112-232.sslip.io/privacy" target="_blank" rel="noreferrer">{t('ob.s9Privacy')} · StepStamp</a>
+                  <a href="mailto:support@partyboxapp.com?subject=StepStamp">{SUPPORT_CONTACT[lang][0]} · support@partyboxapp.com</a>
+                </div>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{SUPPORT_CONTACT[lang][1]}</p>
+              </div>
             </div>
           )}
 
