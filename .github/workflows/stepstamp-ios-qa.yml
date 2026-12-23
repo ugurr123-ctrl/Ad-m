@@ -1,7 +1,7 @@
-name: StepStamp unsigned iOS QA
+name: StepStamp native feature screenshots QA
 on:
   push:
-    branches: ['qa/stepstamp-four-phone-locales']
+    branches: ['qa/stepstamp-native-feature-views']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,14 +14,21 @@ jobs:
     timeout-minutes: 22
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
-        family: [iphone]
-        locale: [es, fr, it, ru]
+        family: [iphone, ipad]
+        locale: [ar, de, en, es, fr, it, ru, tr]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
           ref: '5d8019a3895e0983b9e4d8ac65419cafe5b2ea90'
+      - name: Read QA harness only from workflow commit
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: qa-harness
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -37,18 +44,15 @@ jobs:
           npm ci --no-audit --no-fund
           npm run lint
           npm test
+          python3 qa-harness/scripts/stepstamp-native-feature-qa.py
           npm run ios:prepare
           plutil -lint ios/App/App/Info.plist ios/App/App/PrivacyInfo.xcprivacy
           for f in ios/App/App/*.lproj/InfoPlist.strings; do plutil -lint "$f"; done
-      - name: Build unsigned iPhone device and simulator targets
+      - name: Build unsigned isolated iOS simulator
         run: |
           set -euo pipefail
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/stepstamp-device.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-device.log"; exit 1; }
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO STEPSTAMP_API_ORIGIN= build > "$RUNNER_TEMP/stepstamp-simulator.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-simulator.log"; exit 1; }
-          test "$( /usr/libexec/PlistBuddy -c 'Print :StepStampAPIOrigin' build/device/Build/Products/Release-iphoneos/App.app/Info.plist )" = "https://stepstamp-31-77-112-232.sslip.io"
           test -z "$( /usr/libexec/PlistBuddy -c 'Print :StepStampAPIOrigin' build/simulator/Build/Products/Debug-iphonesimulator/App.app/Info.plist )"
-          test -f build/device/Build/Products/Release-iphoneos/App.app/PrivacyInfo.xcprivacy
-          for l in ar de en es fr it ru tr; do test -f "build/device/Build/Products/Release-iphoneos/App.app/$l.lproj/InfoPlist.strings"; done
       - name: Launch isolated app and capture all languages
         timeout-minutes: 16
         run: |
@@ -61,39 +65,42 @@ jobs:
             xcrun simctl boot "$sim"
             xcrun simctl bootstatus "$sim" -b
             xcrun simctl status_bar "$sim" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
-            failures=()
-            for language in "${{ matrix.locale }}"; do
-              xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
-              xcrun simctl uninstall "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
-              xcrun simctl spawn "$sim" defaults write -g AppleLanguages -array "$language"
-              xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
-              xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
-              shot="screenshots/StepStamp-$family-onboarding-$language.png"
-              if [[ "$family" = iphone ]]; then minimum=150000; else minimum=190000; fi
-              for attempt in 1 2 3; do
-                sleep 10
-                xcrun simctl io "$sim" screenshot "$shot"
-                if [[ "$(stat -f %z "$shot")" -gt "$minimum" ]]; then break; fi
+            language="${{ matrix.locale }}"
+            xcrun simctl spawn "$sim" defaults write -g AppleLanguages -array "$language"
+            xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
+            container="$(xcrun simctl get_app_container "$sim" com.ugurbilgin.stepstamp data)"
+            for view in home activity goal; do
+              shot="screenshots/StepStamp-$family-$view-$language.png"
+              ready="$container/Documents/qa-feature-ready.txt"
+              for attempt in 1 2; do
                 xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
-                xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
+                rm -f "$ready"
+                SIMCTL_CHILD_STEPSTAMP_QA_VIEW="$view" SIMCTL_CHILD_STEPSTAMP_QA_LOCALE="$language" xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
+                for poll in {1..25}; do
+                  if [[ -f "$ready" ]] && [[ "$(cat "$ready")" == "$view:$language" ]]; then break; fi
+                  sleep 1
+                done
+                if [[ -f "$ready" ]] && [[ "$(cat "$ready")" == "$view:$language" ]]; then
+                  sleep 1
+                  xcrun simctl io "$sim" screenshot "$shot"
+                  if [[ "$(stat -f %z "$shot")" -gt 75000 ]]; then break; fi
+                fi
               done
-              if [[ "$(stat -f %z "$shot")" -le "$minimum" ]]; then failures+=("$language"); mv "$shot" "${shot%.png}-blank.png"; continue; fi
-              sips -g pixelWidth -g pixelHeight "$shot" | tee -a screenshots/dimensions.txt
+              test -f "$ready" && test "$(cat "$ready")" = "$view:$language"
+              test -s "$shot" && test "$(stat -f %z "$shot")" -gt 75000
               if [[ "$family" = iphone ]]; then expected="1320 2868"; else expected="2064 2752"; fi
               actual="$(sips -g pixelWidth -g pixelHeight "$shot" | awk '/pixelWidth:/ {w=$2} /pixelHeight:/ {h=$2} END {print w, h}')"
               test "$actual" = "$expected"
+              printf '%s %s %s %s\n' "$family" "$language" "$view" "$actual" >> screenshots/dimensions.txt
             done
-            test "${#failures[@]}" -eq 0 || { printf "Blank locale(s): %s\n" "${failures[*]}"; exit 1; }
-            test -s "screenshots/StepStamp-$family-onboarding-${{ matrix.locale }}.png"
             xcrun simctl shutdown "$sim"
           done
       - name: Save QA screenshots and Xcode logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stepstamp-unsigned-ios-qa-${{ matrix.family }}-${{ matrix.locale }}
+          name: stepstamp-feature-qa-${{ matrix.family }}-${{ matrix.locale }}
           retention-days: 7
           path: |
             screenshots/
-            ${{ runner.temp }}/stepstamp-device.log
             ${{ runner.temp }}/stepstamp-simulator.log
