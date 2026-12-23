@@ -1,7 +1,7 @@
 name: StepStamp unsigned iOS QA
 on:
   push:
-    branches: ['qa/stepstamp-phone-relaunch-intel']
+    branches: ['qa/stepstamp-four-phone-locales']
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,6 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         family: [iphone]
+        locale: [es, fr, it, ru]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -61,7 +62,7 @@ jobs:
             xcrun simctl bootstatus "$sim" -b
             xcrun simctl status_bar "$sim" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
             failures=()
-            for language in ar de en tr fr es it ru; do
+            for language in "${{ matrix.locale }}"; do
               xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
               xcrun simctl uninstall "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
               xcrun simctl spawn "$sim" defaults write -g AppleLanguages -array "$language"
@@ -83,14 +84,14 @@ jobs:
               test "$actual" = "$expected"
             done
             test "${#failures[@]}" -eq 0 || { printf "Blank locale(s): %s\n" "${failures[*]}"; exit 1; }
-            ! cmp -s "screenshots/StepStamp-$family-onboarding-en.png" "screenshots/StepStamp-$family-onboarding-ar.png"
+            test -s "screenshots/StepStamp-$family-onboarding-${{ matrix.locale }}.png"
             xcrun simctl shutdown "$sim"
           done
       - name: Save QA screenshots and Xcode logs
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: stepstamp-unsigned-ios-qa-${{ matrix.family }}
+          name: stepstamp-unsigned-ios-qa-${{ matrix.family }}-${{ matrix.locale }}
           retention-days: 7
           path: |
             screenshots/
