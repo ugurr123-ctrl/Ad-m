@@ -261,3 +261,10 @@ body::-webkit-scrollbar,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* viewport-fit=cover exposes native iOS insets. Keep the first row and its
+   sticky position below the status bar, notch and Dynamic Island. */
+html { --stepstamp-safe-top: env(safe-area-inset-top, 0px); }
+body { padding-top: var(--stepstamp-safe-top); }
+header.sticky.top-0,
+aside.sticky.top-0 { top: var(--stepstamp-safe-top); }
