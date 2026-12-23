@@ -89,7 +89,8 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
   const bmi = computeBmi(profile.weightKg, profile.heightCm);
-  const strideCm = Math.round(computeStrideMeters(profile.heightCm, profile.gender) * 100);
+  const stride = computeStrideMeters(profile.heightCm, profile.gender);
+  const strideCm = stride === null ? null : Math.round(stride * 100);
   const friends = friendCopy(lang);
 
   const next = () => setOnboardingStep(Math.min(TOTAL_STEPS, step + 1));
@@ -139,9 +140,9 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
             </div>
             <div className="p-4 rounded-2xl surface-subtle">
               <p className="text-xs text-[var(--text-muted)]">{t('ob.strideLength')}</p>
-              <p className="font-mono-num text-xl font-bold mt-1">{strideCm} cm</p>
+              <p className="font-mono-num text-xl font-bold mt-1">{strideCm === null ? '—' : strideCm + ' cm'}</p>
               <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                {t('nav.bmi')} {formatNum(bmi, 1)}
+                {t('nav.bmi')} {bmi === null ? '—' : formatNum(bmi, 1)}
               </p>
             </div>
             <div className="p-4 rounded-2xl surface-subtle col-span-2 flex items-center justify-between">
@@ -514,26 +515,28 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                         <span>{t('home.weight')}</span>
                       </span>
                       <span className="flex items-center gap-1.5 text-sm font-mono-num text-[var(--text-secondary)]">
-                        <span>{profile.weightKg} kg</span>
+                        <span>{profile.weightKg ? profile.weightKg + ' kg' : '—'}</span>
                         <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
                       </span>
                     </button>
                     {activeBodyField === 'weight' && (
                       <div className="px-4 pb-4 pt-2 space-y-2">
                         <input
-                          type="range"
-                          min={40}
-                          max={160}
-                          value={profile.weightKg}
-                          onChange={(e) => updateProfile({ weightKg: Number(e.target.value) })}
+                          type="number" inputMode="decimal" min={25} max={300} step="0.1"
+                          aria-label={t('home.weight')} placeholder="—" defaultValue={profile.weightKg || ''}
+                          onBlur={(e) => {
+                            const input=e.currentTarget;
+                            if (input.value && !input.validity.valid) { input.value=String(profile.weightKg || ''); return; }
+                            updateProfile({ weightKg: Number(input.value) });
+                          }}
                           className="w-full accent-[var(--accent)]"
                         />
                         <div className="flex justify-between text-xs font-mono-num text-[var(--text-muted)]">
-                          <span>40 kg</span>
+                          <span>25 kg</span>
                           <span className="font-semibold text-[var(--text-primary)]">
-                            {profile.weightKg} kg · {t('nav.bmi')} {formatNum(bmi, 1)}
+                            {profile.weightKg ? profile.weightKg + ' kg' : '—'} · {t('nav.bmi')} {bmi === null ? '—' : formatNum(bmi, 1)}
                           </span>
-                          <span>160 kg</span>
+                          <span>300 kg</span>
                         </div>
                       </div>
                     )}
@@ -553,26 +556,28 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                         <span>{t('ob.height')}</span>
                       </span>
                       <span className="flex items-center gap-1.5 text-sm font-mono-num text-[var(--text-secondary)]">
-                        <span>{profile.heightCm} cm</span>
+                        <span>{profile.heightCm ? profile.heightCm + ' cm' : '—'}</span>
                         <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
                       </span>
                     </button>
                     {activeBodyField === 'height' && (
                       <div className="px-4 pb-4 pt-2 space-y-2">
                         <input
-                          type="range"
-                          min={135}
-                          max={215}
-                          value={profile.heightCm}
-                          onChange={(e) => updateProfile({ heightCm: Number(e.target.value) })}
+                          type="number" inputMode="decimal" min={100} max={245} step="0.1"
+                          aria-label={t('ob.height')} placeholder="—" defaultValue={profile.heightCm || ''}
+                          onBlur={(e) => {
+                            const input=e.currentTarget;
+                            if (input.value && !input.validity.valid) { input.value=String(profile.heightCm || ''); return; }
+                            updateProfile({ heightCm: Number(input.value) });
+                          }}
                           className="w-full accent-[var(--accent)]"
                         />
                         <div className="flex justify-between text-xs font-mono-num text-[var(--text-muted)]">
-                          <span>135 cm</span>
+                          <span>100 cm</span>
                           <span className="font-semibold text-[var(--text-primary)]">
-                            {profile.heightCm} cm · {t('ob.strideLength')} {strideCm} cm
+                            {profile.heightCm ? profile.heightCm + ' cm' : '—'} · {t('ob.strideLength')} {strideCm === null ? '—' : strideCm + ' cm'}
                           </span>
-                          <span>215 cm</span>
+                          <span>245 cm</span>
                         </div>
                       </div>
                     )}
@@ -945,7 +950,7 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                     </div>
                     <div className="space-y-0.5">
                       <p className="text-xs text-[var(--text-muted)]">{t('ob.s8CalcBmi')}</p>
-                      <p className="font-mono-num text-2xl font-bold">{formatNum(bmi, 1)}</p>
+                      <p className="font-mono-num text-2xl font-bold">{bmi === null ? '—' : formatNum(bmi, 1)}</p>
                     </div>
                   </div>
                   <div className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5 text-sm">
@@ -957,7 +962,7 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--text-secondary)]">{t('ob.s8EstStride')}</span>
-                      <span className="font-mono-num font-semibold">{strideCm} cm</span>
+                      <span className="font-mono-num font-semibold">{strideCm === null ? '—' : strideCm + ' cm'}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[var(--text-secondary)]">{t('ob.s8HealthPerms')}</span>

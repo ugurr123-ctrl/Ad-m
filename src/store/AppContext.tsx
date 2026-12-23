@@ -14,6 +14,7 @@ import {
 } from '../i18n';
 import { translateStoreToast } from '../i18n/storeToasts';
 import { localDate } from '../workout/metrics';
+import { recordedBodyValues, validHeight, validWeight } from './bodyMetrics';
 import {
   AccentId,
   AppSettings,
@@ -72,8 +73,8 @@ const INITIAL_STATE: AppState = {
     initials: 'AR',
     gender: 'Erkek',
     birthYear: 1995,
-    weightKg: 88,
-    heightCm: 160,
+    weightKg: 0,
+    heightCm: 0,
     primaryGoal: 'Daha çok yürü',
     dailyStepGoal: 3000,
     isPro: false,
@@ -221,15 +222,11 @@ export function formatTR(value: number, decimals = 0): string {
   });
 }
 
-export function computeBmi(weightKg: number, heightCm: number): number {
-  const hM = heightCm / 100;
-  if (hM <= 0) return 0;
-  return weightKg / (hM * hM);
-}
+export const computeBmi = (weightKg: number, heightCm: number) =>
+  recordedBodyValues(0, weightKg, heightCm, 0.415).bmi;
 
-export function computeStrideMeters(heightCm: number, gender: UserProfile['gender']): number {
-  const factor = gender === 'Kadın' ? 0.413 : 0.415;
-  return (heightCm * factor) / 100;
+export function computeStrideMeters(heightCm: number, gender: UserProfile['gender']): number | null {
+  return validHeight(heightCm) ? heightCm * (gender === 'Kadın' ? 0.413 : 0.415) / 100 : null;
 }
 
 export function computeDerivedMetrics(
@@ -238,32 +235,15 @@ export function computeDerivedMetrics(
   unitSystem: AppSettings['unitSystem'],
   lang: LanguageCode = 'tr'
 ) {
-  const stride = computeStrideMeters(profile.heightCm, profile.gender);
-  const meters = Math.round(steps * stride);
-  const kcal = Math.round(steps * (0.04 + (profile.weightKg - 70) * 0.00062));
+  const { meters, kcal } = recordedBodyValues(steps, profile.weightKg, profile.heightCm,
+    profile.gender === 'Kadın' ? 0.413 : 0.415);
   const minutes = Math.max(steps > 0 ? 1 : 0, Math.round(steps / 124));
-
-  let distanceDisplay: string;
-  let distanceUnit: string;
-  if (unitSystem === 'imperial') {
-    const miles = meters / 1609.34;
-    distanceDisplay = formatLocalizedNumber(miles, lang, 2);
-    distanceUnit = lang === 'tr' ? 'mil' : 'mi';
-  } else if (meters >= 1000) {
-    distanceDisplay = formatLocalizedNumber(meters / 1000, lang, 2);
-    distanceUnit = 'km';
-  } else {
-    distanceDisplay = formatLocalizedNumber(meters, lang);
-    distanceUnit = 'm';
-  }
-
-  return {
-    meters,
-    kcal: Math.max(0, kcal),
-    minutes,
-    distanceDisplay,
-    distanceUnit,
-  };
+  let distanceDisplay = '—';
+  let distanceUnit = unitSystem === 'imperial' ? (lang === 'tr' ? 'mil' : 'mi') : 'm';
+  if (meters !== null && unitSystem === 'imperial') distanceDisplay = formatLocalizedNumber(meters / 1609.34, lang, 2);
+  else if (meters !== null && meters >= 1000) { distanceDisplay = formatLocalizedNumber(meters / 1000, lang, 2); distanceUnit='km'; }
+  else if (meters !== null) distanceDisplay = formatLocalizedNumber(meters, lang);
+  return { meters, kcal, minutes, distanceDisplay, distanceUnit };
 }
 
 export function formatWeight(
@@ -271,6 +251,7 @@ export function formatWeight(
   unitSystem: AppSettings['unitSystem'],
   lang: LanguageCode = 'tr'
 ): string {
+  if (!validWeight(weightKg)) return '—';
   if (unitSystem === 'imperial') {
     return `${formatLocalizedNumber(Math.round(weightKg * 2.20462), lang)} lb`;
   }
@@ -856,7 +837,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const headers = ['Gun', 'Adim', 'Tahmini_Mesafe_m', 'Tahmini_Kalori_kcal'];
         const rows = state.thirtyDaySteps.map((steps, i) => {
           const derived = computeDerivedMetrics(steps, state.profile, 'metric', activeLang);
-          return [`Gun_${i + 1}`, steps, derived.meters, derived.kcal].join(',');
+          return [`Gun_${i + 1}`, steps, derived.meters ?? '', derived.kcal ?? ''].join(',');
         });
         const csvContent = '\uFEFF' + [headers.join(','), ...rows].join('\n');
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

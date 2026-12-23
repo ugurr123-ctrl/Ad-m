@@ -20,6 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { computeBmi, useApp } from '../store/AppContext';
+import { validWeight } from '../store/bodyMetrics';
 import {
   translateHrContext,
   translateSleepQuality,
@@ -233,6 +234,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
   // Weight
   const [weightKg, setWeightKg] = useState(state.profile.weightKg);
   const [heightCm, setHeightCm] = useState(state.profile.heightCm);
+  const draftBmi = computeBmi(weightKg, heightCm);
 
   // Weight Plan
   const [targetWeight, setTargetWeight] = useState(Math.max(55, state.profile.weightKg - 6));
@@ -1110,12 +1112,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
             onSubmit={(e) => {
               e.preventDefault();
               updateProfile({ weightKg, heightCm });
-              showToast(
-                `${t('home.weight')}: ${weightKg} kg (${t('nav.bmi')} ${formatNum(
-                  computeBmi(weightKg, heightCm),
-                  1
-                )})`
-              );
+              showToast(t('qa.saveMeasurements'));
               onClose();
             }}
           >
@@ -1123,16 +1120,16 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
               <div>
                 <p className="text-xs text-[var(--text-muted)]">{t('qa.currentBmi')}</p>
                 <p className="font-mono-num text-2xl font-bold">
-                  {formatNum(computeBmi(weightKg, heightCm), 1)}
+                  {draftBmi === null ? '—' : formatNum(draftBmi, 1)}
                 </p>
                 <p className="text-xs font-medium text-[var(--text-secondary)]">
-                  {getBmiCategory(computeBmi(weightKg, heightCm))}
+                  {draftBmi === null ? '' : getBmiCategory(draftBmi)}
                 </p>
               </div>
               <div className="text-end">
                 <p className="text-xs text-[var(--text-muted)]">{t('qa.measurements')}</p>
                 <p className="font-mono-num text-sm font-semibold">
-                  {weightKg} kg · {heightCm} cm
+                  {weightKg ? weightKg + ' kg' : '—'} · {heightCm ? heightCm + ' cm' : '—'}
                 </p>
               </div>
             </div>
@@ -1140,13 +1137,11 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-semibold">
                 <span>{t('home.weight')} (kg)</span>
-                <span className="font-mono-num">{weightKg} kg</span>
+                <span className="font-mono-num">{weightKg ? weightKg + ' kg' : '—'}</span>
               </div>
               <input
-                type="range"
-                min={40}
-                max={160}
-                value={weightKg}
+                type="number" inputMode="decimal" min={25} max={300} step="0.1"
+                aria-label={t('home.weight')} placeholder="—" value={weightKg || ''}
                 onChange={(e) => setWeightKg(Number(e.target.value))}
                 className="w-full accent-[var(--accent)]"
               />
@@ -1155,13 +1150,11 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs font-semibold">
                 <span>{t('ob.height')} (cm)</span>
-                <span className="font-mono-num">{heightCm} cm</span>
+                <span className="font-mono-num">{heightCm ? heightCm + ' cm' : '—'}</span>
               </div>
               <input
-                type="range"
-                min={135}
-                max={215}
-                value={heightCm}
+                type="number" inputMode="decimal" min={100} max={245} step="0.1"
+                aria-label={t('ob.height')} placeholder="—" value={heightCm || ''}
                 onChange={(e) => setHeightCm(Number(e.target.value))}
                 className="w-full accent-[var(--accent)]"
               />
@@ -1178,7 +1171,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
         )}
 
         {/* 6. Weight Loss Plan */}
-        {action === 'weightPlan' && (
+        {action === 'weightPlan' && (validWeight(state.profile.weightKg) && state.profile.weightKg > 45 ? (
           <form
             className="space-y-4"
             onSubmit={(e) => {
@@ -1233,7 +1226,7 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
               {t('qa.startPlan')}
             </button>
           </form>
-        )}
+        ) : <p className="text-sm text-[var(--text-muted)] surface-subtle rounded-xl p-3">{t('ins.bodyWeightNeeded')}</p>)}
 
         {/* 7. Create Challenge */}
         {action === 'createChallenge' && (

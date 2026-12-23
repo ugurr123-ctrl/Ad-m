@@ -192,7 +192,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
       if (showExtraMetrics) {
         ctx.font = '500 34px sans-serif';
         ctx.fillText(
-          `${formatNum(metrics.kcal)} kcal · ${state.todayFloors} ${t('nav.floorUnit')}`,
+          `${(metrics.kcal===null ? '—' : formatNum(metrics.kcal))} kcal · ${state.todayFloors} ${t('nav.floorUnit')}`,
           cx,
           cy + 205
         );
@@ -216,7 +216,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
 
       ctx.fillStyle = fg;
       ctx.font = '500 38px sans-serif';
-      const extra = showExtraMetrics ? ` · ${formatNum(metrics.kcal)} kcal` : '';
+      const extra = showExtraMetrics && metrics.kcal !== null ? ` · ${(metrics.kcal===null ? '—' : formatNum(metrics.kcal))} kcal` : '';
       ctx.fillText(
         `${metrics.distanceDisplay} ${metrics.distanceUnit} · ${metrics.minutes} ${t(
           'nav.minShort'
@@ -234,7 +234,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
       ctx.fillText(formatNum(steps), cx, cy + 75);
 
       ctx.font = '500 42px sans-serif';
-      const extra = showExtraMetrics ? ` · ${formatNum(metrics.kcal)} kcal` : '';
+      const extra = showExtraMetrics && metrics.kcal !== null ? ` · ${(metrics.kcal===null ? '—' : formatNum(metrics.kcal))} kcal` : '';
       ctx.fillText(
         `${metrics.distanceDisplay} ${metrics.distanceUnit} · ${metrics.minutes} ${t(
           'nav.minShort'
@@ -259,7 +259,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
   const handleCopyText = async () => {
     const text = `StepStamp · ${labelText}: ${formatNum(steps)} ${t('nav.stepUnit')} (${
       metrics.distanceDisplay
-    } ${metrics.distanceUnit}, ${metrics.minutes} ${t('nav.minShort')}, ${metrics.kcal} kcal)`;
+    } ${metrics.distanceUnit}, ${metrics.minutes} ${t('nav.minShort')}, ${metrics.kcal??'—'} kcal)`;
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
@@ -446,7 +446,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
                 </span>
                 {showExtraMetrics && (
                   <span className="text-[11px] opacity-80 mt-1.5 font-mono-num">
-                    {formatNum(metrics.kcal)} kcal · {state.todayFloors} {t('nav.floorUnit')}
+                    {(metrics.kcal===null ? '—' : formatNum(metrics.kcal))} kcal · {state.todayFloors} {t('nav.floorUnit')}
                   </span>
                 )}
               </div>
@@ -478,7 +478,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
                   <span>
                     {metrics.minutes} {t('nav.minutes')}
                   </span>
-                  {showExtraMetrics && <span>{formatNum(metrics.kcal)} kcal</span>}
+                  {showExtraMetrics && <span>{(metrics.kcal===null ? '—' : formatNum(metrics.kcal))} kcal</span>}
                 </div>
               </div>
             )}
@@ -496,7 +496,7 @@ export const ShareCardStudio: React.FC<ShareCardStudioProps> = ({ open, onClose 
                 <p className="text-sm font-medium opacity-90 font-mono-num">
                   {metrics.distanceDisplay} {metrics.distanceUnit} · {metrics.minutes}{' '}
                   {t('nav.minShort')}
-                  {showExtraMetrics ? ` · ${formatNum(metrics.kcal)} kcal` : ''}
+                  {showExtraMetrics ? ` · ${(metrics.kcal===null ? '—' : formatNum(metrics.kcal))} kcal` : ''}
                 </p>
               </div>
             )}

@@ -699,7 +699,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {missingNative ? '—' : formatNum(metrics.kcal)}
+                  {missingNative ? '—' : metrics.kcal === null ? '—' : formatNum(metrics.kcal)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">kcal</p>
               </div>
@@ -728,6 +728,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </p>
               </div>
             </div>
+            <p className="text-[11px] text-[var(--text-muted)] text-center">{t('ins.bodyEstimateNote')}</p>
           </section>
 
           {/* 7-Day Trend Wave Chart Card */}
@@ -1016,7 +1017,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {formatWeight(profile.weightKg, settings.unitSystem, lang)}
                 </p>
                 <p className="text-xs text-[var(--text-muted)] mt-0.5 font-mono-num">
-                  {t('nav.bmi')} {formatNum(bmi, 1)}
+                  {t('nav.bmi')} {bmi === null ? '—' : formatNum(bmi, 1)}
                 </p>
               </div>
             </button>

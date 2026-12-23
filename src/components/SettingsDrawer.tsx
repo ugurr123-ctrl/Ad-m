@@ -466,33 +466,37 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
             <div className="surface-card rounded-2xl p-5 space-y-4">
               <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)]">
                 <span className="text-xs text-[var(--text-muted)]">{t('ob.s8CalcBmi')}</span>
-                <span className="font-mono-num text-xl font-bold">{formatNum(bmi, 1)}</span>
+                <span className="font-mono-num text-xl font-bold">{bmi === null ? '—' : formatNum(bmi, 1)}</span>
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-semibold">
                   <span>{t('home.weight')}</span>
-                  <span className="font-mono-num">{profile.weightKg} kg</span>
+                  <span className="font-mono-num">{profile.weightKg ? profile.weightKg + ' kg' : '—'}</span>
                 </div>
                 <input
-                  type="range"
-                  min={40}
-                  max={160}
-                  value={profile.weightKg}
-                  onChange={(e) => updateProfile({ weightKg: Number(e.target.value) })}
+                  type="number" inputMode="decimal" min={25} max={300} step="0.1"
+                  aria-label={t('home.weight')} placeholder="—" defaultValue={profile.weightKg || ''}
+                  onBlur={(e) => {
+                    const input=e.currentTarget;
+                    if (input.value && !input.validity.valid) { input.value=String(profile.weightKg || ''); return; }
+                    updateProfile({ weightKg: Number(input.value) });
+                  }}
                   className="w-full accent-[var(--accent)]"
                 />
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs font-semibold">
                   <span>{t('ob.height')}</span>
-                  <span className="font-mono-num">{profile.heightCm} cm</span>
+                  <span className="font-mono-num">{profile.heightCm ? profile.heightCm + ' cm' : '—'}</span>
                 </div>
                 <input
-                  type="range"
-                  min={135}
-                  max={215}
-                  value={profile.heightCm}
-                  onChange={(e) => updateProfile({ heightCm: Number(e.target.value) })}
+                  type="number" inputMode="decimal" min={100} max={245} step="0.1"
+                  aria-label={t('ob.height')} placeholder="—" defaultValue={profile.heightCm || ''}
+                  onBlur={(e) => {
+                    const input=e.currentTarget;
+                    if (input.value && !input.validity.valid) { input.value=String(profile.heightCm || ''); return; }
+                    updateProfile({ heightCm: Number(input.value) });
+                  }}
                   className="w-full accent-[var(--accent)]"
                 />
               </div>
