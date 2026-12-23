@@ -14,8 +14,9 @@ jobs:
     timeout-minutes: 35
     environment: stepstamp-appstore-signing
     env:
-      SOURCE_SHA: 'fdc9d7f3d3dbc96a0e5fdbf0715250dd87f347ab'
+      SOURCE_SHA: '0438da6f33dabd970d39dc2b0f41bd9e51665fbe'
       BUILD_NUMBER: ${{ vars.STEPSTAMP_BUILD_NUMBER }}
+      EXPECTED_BUILD_NUMBER: '2026.12.24'
       BUNDLE_ID: 'com.ugurbilgin.stepstamp'
       API_ORIGIN: 'https://stepstamp-31-77-112-232.sslip.io'
       MARKETING_VERSION: '1.0'
@@ -27,7 +28,7 @@ jobs:
       - name: Checkout exact reviewed source (not the workflow branch)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: 'fdc9d7f3d3dbc96a0e5fdbf0715250dd87f347ab'
+          ref: '0438da6f33dabd970d39dc2b0f41bd9e51665fbe'
           persist-credentials: false
       - name: Set up Node before any signing credential is imported
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -38,6 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          test "$BUILD_NUMBER" = "$EXPECTED_BUILD_NUMBER"
           [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,3}(\.(0|[1-9][0-9]?)){0,2}$ ]]
           test "$(xcodebuild -version | awk 'NR==1 {print $2}' | cut -d. -f1)" -ge 26
           test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
@@ -163,6 +165,20 @@ jobs:
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/stepstamp-source-packages" \
             -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates \
             STEPSTAMP_API_ORIGIN="$API_ORIGIN" archive
+          # Verify notices were included in the signed archive before exporting it.
+          python3 - "$d/StepStamp.xcarchive" <<'PY'
+          import pathlib,plistlib,sys
+          archive=pathlib.Path(sys.argv[1])
+          app,=archive.glob('Products/Applications/*.app')
+          packaged=app/'public'
+          source=pathlib.Path('public-runtime')
+          files=list((source/'licenses').glob('*.txt'))+list((source/'fonts').glob('*-OFL.txt'))
+          assert len(files)==13
+          for notice in files:
+              assert notice.read_bytes()==(packaged/notice.relative_to(source)).read_bytes(), notice.name
+          assert plistlib.loads((app/'Info.plist').read_bytes())['ITSAppUsesNonExemptEncryption'] is False
+          print('Signed archive contains all 13 verified third-party notices.')
+          PY
           # Export only. No Apple account/API token and no -allowProvisioningUpdates.
           python3 - "$d" "$team" "$uuid" "$cert_sha1" "$BUNDLE_ID" <<'PY'
           import pathlib,plistlib,sys
@@ -199,6 +215,13 @@ jobs:
           assert embedded['UUID']==(d/'uuid').read_text()
           assert embedded['Entitlements']['application-identifier']==e['application-identifier']
           assert (app/'PrivacyInfo.xcprivacy').is_file(), 'No main privacy manifest'
+          assert p['ITSAppUsesNonExemptEncryption'] is False
+          source=pathlib.Path('public-runtime')
+          files=list((source/'licenses').glob('*.txt'))+list((source/'fonts').glob('*-OFL.txt'))
+          assert len(files)==13
+          for notice in files:
+              assert notice.read_bytes()==(app/'public'/notice.relative_to(source)).read_bytes(), notice.name
+          print('Verified all 13 third-party notices in the exported IPA.')
           for locale in 'ar de en es fr it ru tr'.split():
               assert (app/(locale+'.lproj')/'InfoPlist.strings').is_file(), locale
           PY
