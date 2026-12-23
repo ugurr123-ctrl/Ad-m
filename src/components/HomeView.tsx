@@ -1,6 +1,6 @@
 import { motionCopy } from '../native/motionCopy';
 import { dayKeys, periodTotal } from '../native/deviceSteps';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Award,
@@ -386,6 +386,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     deviceSteps,
     completeWeightPlanSession,
     syncFromHealthApp,
+    importHealthExportFile,
     enableHealthMetricAndSync,
   } = useApp();
   const [period, setPeriod] = useState<PeriodTab>('G');
@@ -394,6 +395,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const year=currentDate.getFullYear(), month=currentDate.getMonth();
   const monthLabel=currentDate.toLocaleDateString(locale,{month:'long',year:'numeric'});
   const [selectedCalDay, setSelectedCalDay] = useState(() => currentDate.getDate());
+  const healthInput = useRef<HTMLInputElement>(null);
+  const gpsLabels = {tr:"GPS antrenmanı",en:"GPS workout",de:"GPS-Training",fr:"Entraînement GPS",es:"Entrenamiento GPS",it:"Allenamento GPS",ru:"GPS-тренировка",ar:"تمرين GPS"};
   const matchWorkoutDay=(workout:{dateISO?:string;dateDay:number},day:number)=>
     (workout.dateISO??`2026-12-${String(workout.dateDay).padStart(2,'0')}`)===localDate(new Date(year,month,day));
 
@@ -649,17 +652,22 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>{lang==='tr'?'GPS antrenmanı': 'GPS workout'}</span>
+                <span>{gpsLabels[lang]}</span>
               </button>
               <button
                 type="button"
-                onClick={() => syncFromHealthApp({ enableCorePermissions: !stepsPermissionOn })}
+                onClick={() => healthInput.current?.click()}
                 className="min-h-[42px] px-3.5 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--accent)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
                 title={t('home.healthSync')}
               >
                 <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
                 <span>{t('home.healthSync')}</span>
               </button>
+              <input ref={healthInput} type="file" accept=".xml,.json,application/xml,application/json" className="hidden" onChange={async (event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = '';
+                if (file) importHealthExportFile(await file.text(), file.name);
+              }} />
             </div>
 
             {/* Subtle Health App Sync Attribution Line */}

@@ -354,42 +354,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
             </form>
           )}
 
-          {subPanel === 'pro' && (
-            <div className="surface-card rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-lg font-bold">
-                    {profile.isPro ? t('set.youArePro') : 'StepStamp Pro'}
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {profile.isPro
-                      ? profile.proPlan === 'yearly'
-                        ? `${t('ob.s9Plan12')} · ${t('ob.active')}`
-                        : `${t('ob.s9Plan1')} · ${t('ob.active')}`
-                      : t('set.tryPro7')}
-                  </p>
-                </div>
-                <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
-                  {profile.isPro ? t('ob.active') : 'Free'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  updateProfile({
-                    isPro: !profile.isPro,
-                    proPlan: profile.isPro ? 'free' : 'yearly',
-                  });
-                  showToast(profile.isPro ? t('set.cancelSub') : t('set.youArePro'));
-                }}
-                className="w-full min-h-[46px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {profile.isPro ? t('set.cancelSub') : t('set.upgradePro')}
-              </button>
-            </div>
-          )}
-
           {subPanel === 'watch' && (
             <div className="surface-card rounded-2xl p-5 space-y-4">
               <div className="flex items-center gap-3">
@@ -873,26 +837,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                   <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => setSubPanel('pro')}
-                  className="w-full p-4 flex items-center justify-between gap-3 hover:bg-[var(--bg-subtle)]/50 transition-colors text-start"
-                >
-                  <div className="flex items-center gap-3.5">
-                    <span className="w-11 h-11 rounded-full bg-emerald-500 text-white flex items-center justify-center font-display font-extrabold text-xs">
-                      PRO
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold">
-                        {profile.isPro ? t('set.youArePro') : t('set.goPro')}
-                      </p>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {profile.isPro ? t('set.thanksPro') : t('set.tryPro7')}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-[var(--text-muted)]" />
-                </button>
               </div>
 
               {/* Appearance */}
@@ -989,25 +933,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
               {/* Health & Wearables */}
               <section className="space-y-2.5">
                 <p className="text-xs font-semibold text-[var(--text-muted)] px-1">
-                  {t('set.healthWearables')}
+                  {t('home.healthSync')}
                 </p>
                 <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)] overflow-hidden">
                   {renderRow(
                     <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />,
-                    t('set.healthAccess'),
-                    () => setSubPanel('health'),
-                    `${state.healthPermissions.filter((p) => p.enabled).length}/13`
-                  )}
-                  {renderRow(
-                    <Watch className="w-4 h-4" style={{ color: 'var(--accent)' }} />,
-                    t('set.smartWatch'),
-                    () => setSubPanel('watch'),
-                    settings.watchConnected ? t('set.connected') : t('set.setup')
-                  )}
-                  {renderRow(
-                    <Watch className="w-4 h-4 text-[var(--text-secondary)]" />,
-                    t('set.syncWearables'),
-                    () => setSubPanel('watch')
+                    t('home.healthSync'),
+                    () => setSubPanel('health')
                   )}
                 </div>
               </section>

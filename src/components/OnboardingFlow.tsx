@@ -51,17 +51,6 @@ const GOAL_OPTIONS = [
   { id: 'Başka bir şey', icon: Target },
 ];
 
-const PRO_BENEFITS: { key: TranslationKey; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }> }[] = [
-  { key: 'ob.pro1', icon: Compass },
-  { key: 'ob.pro2', icon: Shield },
-  { key: 'ob.pro3', icon: Target },
-  { key: 'ob.pro4', icon: Activity },
-  { key: 'ob.pro5', icon: HeartPulse },
-  { key: 'ob.pro6', icon: Moon },
-  { key: 'ob.pro7', icon: Snowflake },
-  { key: 'ob.pro8', icon: Palette },
-];
-
 const STEP_TITLE_KEYS: Record<number, TranslationKey> = {
   1: 'ob.step1Title',
   2: 'ob.step2Title',
@@ -97,7 +86,6 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
     'gender' | 'birthYear' | 'weight' | 'height' | null
   >(null);
   const [customGoalOpen, setCustomGoalOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<'yearly' | 'monthly'>('yearly');
   const [legalModal, setLegalModal] = useState<'privacy' | 'terms' | null>(null);
 
   const bmi = computeBmi(profile.weightKg, profile.heightCm);
@@ -304,7 +292,7 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                   </div>
 
                   <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                    {t('ob.s1CardDesc')}
+                    {deviceSteps.supported ? t('ob.s1CardDesc') : motionCopy(lang)[10]}
                   </p>
 
                   {motionDeniedHint && (
@@ -318,7 +306,7 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                       type="button"
                       onClick={() => {
                         updateSettings({ motionPermissionGranted: false });
-                        if (motionDeniedHint) {
+                        if (motionDeniedHint || !deviceSteps.supported) {
                           next();
                         } else {
                           setMotionDeniedHint(true);
@@ -326,9 +314,9 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                       }}
                       className="min-h-[48px] rounded-xl surface-subtle text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                     >
-                      {motionDeniedHint ? t('ob.s1ContinueWithout') : t('health.deny')}
+                      {motionDeniedHint || !deviceSteps.supported ? t('ob.s1ContinueWithout') : t('health.deny')}
                     </button>
-                    <button
+                    {deviceSteps.supported && <button
                       type="button"
                       onClick={async () => {
                         const granted = await deviceSteps.enable();
@@ -343,7 +331,7 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                       style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
                     >
                       {t('ob.s1Allow')}
-                    </button>
+                    </button>}
                   </div>
                 </div>
 
@@ -993,7 +981,7 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
               </div>
             )}
 
-            {/* STEP 9: Pro Paywall & Trial */}
+            {/* STEP 9: Finish free setup */}
             {step === 9 && (
               <div className="space-y-5">
                 <div className="text-center space-y-1.5">
@@ -1001,126 +989,6 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
                     {t('ob.s9Heading')}
                   </h2>
                   <p className="text-sm text-[var(--text-secondary)]">{t('ob.s9Desc')}</p>
-                </div>
-
-                {/* Benefits */}
-                <div className="surface-card rounded-2xl p-5 space-y-3">
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
-                    {t('ob.s9Benefits')}
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {PRO_BENEFITS.map((b) => {
-                      const Icon = b.icon;
-                      return (
-                        <div key={b.key} className="flex items-center gap-2.5 text-sm">
-                          <Icon
-                            className="w-4 h-4 shrink-0"
-                            style={{ color: 'var(--accent)' }}
-                          />
-                          <span className="font-medium text-[var(--text-primary)]">{t(b.key)}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Choose Plan */}
-                <div className="surface-card rounded-2xl p-5 space-y-3">
-                  <p className="text-xs font-semibold text-[var(--text-muted)]">
-                    {t('ob.s9ChoosePlan')}
-                  </p>
-
-                  {/* 12-Month Plan */}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlan('yearly')}
-                    className="w-full p-4 rounded-2xl border text-start flex items-center justify-between gap-3 transition-all"
-                    style={{
-                      backgroundColor:
-                        selectedPlan === 'yearly' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                      borderColor:
-                        selectedPlan === 'yearly' ? 'var(--accent)' : 'var(--border-hairline)',
-                    }}
-                  >
-                    <div className="space-y-0.5">
-                      <p className="font-display font-bold text-base">{t('ob.s9Plan12')}</p>
-                      <p className="text-xs text-[var(--text-secondary)]">
-                        <span className="font-mono-num">₺{formatNum(899.99, 2)}</span> ·{' '}
-                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                          {t('ob.s9Save50')}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono-num font-bold text-sm">
-                        ₺{formatNum(75, 2)}
-                        {t('ob.s9PerMonth')}
-                      </span>
-                      <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center border ${
-                          selectedPlan === 'yearly'
-                            ? 'text-white border-transparent'
-                            : 'border-[var(--border-strong)]'
-                        }`}
-                        style={
-                          selectedPlan === 'yearly'
-                            ? { backgroundColor: 'var(--accent)' }
-                            : undefined
-                        }
-                      >
-                        {selectedPlan === 'yearly' && <Check className="w-3.5 h-3.5" />}
-                      </span>
-                    </div>
-                  </button>
-
-                  {/* 1-Month Plan */}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedPlan('monthly')}
-                    className="w-full p-4 rounded-2xl border text-start flex items-center justify-between gap-3 transition-all"
-                    style={{
-                      backgroundColor:
-                        selectedPlan === 'monthly' ? 'var(--accent-soft)' : 'var(--bg-subtle)',
-                      borderColor:
-                        selectedPlan === 'monthly' ? 'var(--accent)' : 'var(--border-hairline)',
-                    }}
-                  >
-                    <p className="font-display font-bold text-base">{t('ob.s9Plan1')}</p>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono-num font-semibold text-sm text-[var(--text-secondary)]">
-                        ₺{formatNum(149.99, 2)}
-                        {t('ob.s9PerMonth')}
-                      </span>
-                      <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center border ${
-                          selectedPlan === 'monthly'
-                            ? 'text-white border-transparent'
-                            : 'border-[var(--border-strong)]'
-                        }`}
-                        style={
-                          selectedPlan === 'monthly'
-                            ? { backgroundColor: 'var(--accent)' }
-                            : undefined
-                        }
-                      >
-                        {selectedPlan === 'monthly' && <Check className="w-3.5 h-3.5" />}
-                      </span>
-                    </div>
-                  </button>
-                </div>
-
-                {/* Social Proof Block */}
-                <div className="surface-card rounded-2xl p-4 text-center space-y-1.5">
-                  <p className="text-sm font-semibold">{t('ob.s9Trusted')}</p>
-                  <div className="flex items-center justify-center gap-2 text-sm">
-                    <span className="font-mono-num font-bold">{formatNum(4.8, 1)}</span>
-                    <span className="flex items-center gap-0.5 text-amber-500">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star key={i} className="w-3.5 h-3.5 fill-amber-500" />
-                      ))}
-                    </span>
-                    <span className="text-xs text-[var(--text-muted)]">· {t('ob.s9Reviews')}</span>
-                  </div>
                 </div>
 
                 {/* Legal Links & CTA */}
@@ -1145,19 +1013,13 @@ export const OnboardingFlow: React.FC<{onOpenFriends:()=>void}> = ({onOpenFriend
 
                   <button
                     type="button"
-                    onClick={() => {
-                      completeOnboarding(true, selectedPlan);
-                      showToast(`StepStamp Pro · ${t('set.youArePro')}`);
-                    }}
+                    onClick={() => completeOnboarding(false)}
                     className="w-full min-h-[54px] rounded-2xl text-base font-semibold transition-transform active:scale-[0.98]"
                     style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
                   >
-                    {t('ob.s9TryFree')}
+                    {t('nav.continue')}
                   </button>
 
-                  <p className="text-center text-xs text-[var(--text-muted)]">
-                    {t('ob.s9CancelAnytime')}
-                  </p>
                 </div>
               </div>
             )}
