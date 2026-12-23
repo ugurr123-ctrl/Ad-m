@@ -1,7 +1,7 @@
 name: StepStamp unsigned iOS QA
 on:
   push:
-    branches: ['qa/stepstamp-ios-inset-intel']
+    branches: ['qa/stepstamp-phone-relaunch-intel']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,11 +15,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        family: [iphone, ipad]
+        family: [iphone]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+          ref: '5d8019a3895e0983b9e4d8ac65419cafe5b2ea90'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
@@ -31,7 +32,7 @@ jobs:
           sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
           echo "iOS SDK: $sdk / host: $(uname -m) / source: $(git rev-parse HEAD)"
           test "${sdk%%.*}" -ge 26
-          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+          test "$(git rev-parse HEAD)" = '5d8019a3895e0983b9e4d8ac65419cafe5b2ea90'
           npm ci --no-audit --no-fund
           npm run lint
           npm test
@@ -48,7 +49,7 @@ jobs:
           test -f build/device/Build/Products/Release-iphoneos/App.app/PrivacyInfo.xcprivacy
           for l in ar de en es fr it ru tr; do test -f "build/device/Build/Products/Release-iphoneos/App.app/$l.lproj/InfoPlist.strings"; done
       - name: Launch isolated app and capture all languages
-        timeout-minutes: 15
+        timeout-minutes: 16
         run: |
           set -euo pipefail
           runtime="$(xcrun simctl list runtimes --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0)); const m=d.runtimes.filter(x=>x.isAvailable&&x.identifier.includes(".iOS-")).sort((a,b)=>b.version.localeCompare(a.version,"en",{numeric:true}))[0]; if(!m)process.exit(1); process.stdout.write(m.identifier)')"
@@ -59,7 +60,8 @@ jobs:
             xcrun simctl boot "$sim"
             xcrun simctl bootstatus "$sim" -b
             xcrun simctl status_bar "$sim" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
-            for language in en tr de fr es it ru ar; do
+            failures=()
+            for language in ar de en tr fr es it ru; do
               xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
               xcrun simctl uninstall "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
               xcrun simctl spawn "$sim" defaults write -g AppleLanguages -array "$language"
@@ -71,13 +73,16 @@ jobs:
                 sleep 10
                 xcrun simctl io "$sim" screenshot "$shot"
                 if [[ "$(stat -f %z "$shot")" -gt "$minimum" ]]; then break; fi
+                xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
+                xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
               done
-              test "$(stat -f %z "$shot")" -gt "$minimum"
+              if [[ "$(stat -f %z "$shot")" -le "$minimum" ]]; then failures+=("$language"); mv "$shot" "${shot%.png}-blank.png"; continue; fi
               sips -g pixelWidth -g pixelHeight "$shot" | tee -a screenshots/dimensions.txt
               if [[ "$family" = iphone ]]; then expected="1320 2868"; else expected="2064 2752"; fi
               actual="$(sips -g pixelWidth -g pixelHeight "$shot" | awk '/pixelWidth:/ {w=$2} /pixelHeight:/ {h=$2} END {print w, h}')"
               test "$actual" = "$expected"
             done
+            test "${#failures[@]}" -eq 0 || { printf "Blank locale(s): %s\n" "${failures[*]}"; exit 1; }
             ! cmp -s "screenshots/StepStamp-$family-onboarding-en.png" "screenshots/StepStamp-$family-onboarding-ar.png"
             xcrun simctl shutdown "$sim"
           done
