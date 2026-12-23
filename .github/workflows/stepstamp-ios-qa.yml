@@ -11,7 +11,7 @@ concurrency:
 jobs:
   ios-qa:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -35,27 +35,38 @@ jobs:
         run: |
           set -euo pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/stepstamp-device.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-device.log"; exit 1; }
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/stepstamp-simulator.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-simulator.log"; exit 1; }
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO STEPSTAMP_API_ORIGIN= build > "$RUNNER_TEMP/stepstamp-simulator.log" 2>&1 || { tail -200 "$RUNNER_TEMP/stepstamp-simulator.log"; exit 1; }
+          test "$( /usr/libexec/PlistBuddy -c 'Print :StepStampAPIOrigin' build/device/Build/Products/Release-iphoneos/App.app/Info.plist )" = "https://stepstamp-31-77-112-232.sslip.io"
+          test -z "$( /usr/libexec/PlistBuddy -c 'Print :StepStampAPIOrigin' build/simulator/Build/Products/Debug-iphonesimulator/App.app/Info.plist )"
           test -f build/device/Build/Products/Release-iphoneos/App.app/PrivacyInfo.xcprivacy
           for l in ar de en es fr it ru tr; do test -f "build/device/Build/Products/Release-iphoneos/App.app/$l.lproj/InfoPlist.strings"; done
-      - name: Launch app and capture a clean iPhone simulator screenshot
+      - name: Launch isolated app on iPhone and 13-inch iPad and capture all languages
         run: |
           set -euo pipefail
-          type_id="$(xcrun simctl list devicetypes --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0)); const m=d.devicetypes.find(x=>x.name==="iPhone 17 Pro Max")||d.devicetypes.find(x=>x.name==="iPhone 16 Pro Max"); if(!m)process.exit(1); process.stdout.write(m.identifier)')"
           runtime="$(xcrun simctl list runtimes --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0)); const m=d.runtimes.filter(x=>x.isAvailable&&x.identifier.includes(".iOS-")).sort((a,b)=>b.version.localeCompare(a.version,"en",{numeric:true}))[0]; if(!m)process.exit(1); process.stdout.write(m.identifier)')"
-          sim="$(xcrun simctl create StepStampQA "$type_id" "$runtime")"
-          xcrun simctl boot "$sim"
-          xcrun simctl bootstatus "$sim" -b
-          xcrun simctl status_bar "$sim" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
-          xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
           mkdir -p screenshots
-          for language in en tr de fr es it ru ar; do
-            xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
-            xcrun simctl uninstall "$sim" com.ugurbilgin.stepstamp
-            xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
-            xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
-            sleep 4
-            xcrun simctl io "$sim" screenshot "screenshots/StepStamp-onboarding-$language.png"
+          for family in iphone ipad; do
+            type_id="$(xcrun simctl list devicetypes --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0));const names=process.argv[1]==="iphone"?["iPhone 17 Pro Max","iPhone 16 Pro Max"]:["iPad Pro 13-inch (M5)","iPad Pro 13-inch (M4)"];const m=names.map(n=>d.devicetypes.find(x=>x.name===n)).find(Boolean);if(!m)process.exit(1);process.stdout.write(m.identifier)' "$family")"
+            sim="$(xcrun simctl create "StepStampQA-$family" "$type_id" "$runtime")"
+            xcrun simctl boot "$sim"
+            xcrun simctl bootstatus "$sim" -b
+            xcrun simctl status_bar "$sim" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100 || true
+            for language in en tr de fr es it ru ar; do
+              xcrun simctl terminate "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
+              xcrun simctl uninstall "$sim" com.ugurbilgin.stepstamp 2>/dev/null || true
+              xcrun simctl spawn "$sim" defaults write -g AppleLanguages -array "$language"
+              xcrun simctl install "$sim" build/simulator/Build/Products/Debug-iphonesimulator/App.app
+              xcrun simctl launch "$sim" com.ugurbilgin.stepstamp -AppleLanguages "($language)"
+              sleep 4
+              shot="screenshots/StepStamp-$family-onboarding-$language.png"
+              xcrun simctl io "$sim" screenshot "$shot"
+              sips -g pixelWidth -g pixelHeight "$shot" | tee -a screenshots/dimensions.txt
+              if [[ "$family" = iphone ]]; then expected="1320 2868"; else expected="2064 2752"; fi
+              actual="$(sips -g pixelWidth -g pixelHeight "$shot" | awk '/pixelWidth:/ {w=$2} /pixelHeight:/ {h=$2} END {print w, h}')"
+              test "$actual" = "$expected"
+            done
+            ! cmp -s "screenshots/StepStamp-$family-onboarding-en.png" "screenshots/StepStamp-$family-onboarding-ar.png"
+            xcrun simctl shutdown "$sim"
           done
       - name: Save QA screenshots and Xcode logs
         if: always()
