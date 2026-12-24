@@ -19,8 +19,8 @@ with sync_playwright() as p:
  expect(page.get_by_text('6.000 / 310.000 adım',exact=False)).to_be_visible()
  assert page.evaluate("Object.values(localStorage).every(v=>!v.includes('6000'))")
  page.get_by_role('button',name='Ayarlar',exact=True).first.click()
- page.get_by_text('StepStamp Pro',exact=True).first.click()
- expect(page.get_by_text('Abonelik satın alma ve geri yükleme henüz etkin değil.',exact=False)).to_be_visible()
+ page.get_by_text('StepStamp Premium',exact=True).first.click()
+ expect(page.get_by_text('Abonelik yalnızca desteklenen iPhone uygulamasında satın alınabilir.',exact=False)).to_be_visible()
  assert not errors,errors
  b.close()
 print('Measured daily/monthly challenge, no persisted health data or false premium purchase verified.')

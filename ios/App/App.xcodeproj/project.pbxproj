@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BB000000000000000000000A /* StepStampSupportPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000000000000000000000A /* StepStampSupportPlugin.swift */; };
+		BB0000000000000000000009 /* StepStampNotificationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000009 /* StepStampNotificationPlugin.swift */; };
+		BB0000000000000000000008 /* StepStampStorePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000008 /* StepStampStorePlugin.swift */; };
 		BB0000000000000000000007 /* StepStampStoryPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* StepStampStoryPlugin.swift */; };
 		BB0000000000000000000005 /* StepStampHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* StepStampHealthPlugin.swift */; };
 		BB0000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* PrivacyInfo.xcprivacy */; };
@@ -21,9 +24,26 @@
 		504EC30F1FED79650016851F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 504EC30E1FED79650016851F /* Assets.xcassets */; };
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
+		DD0000000000000000000002 = {isa = PBXBuildFile; fileRef = DD0000000000000000000001;};
+		DD0000000000000000000004 = {isa = PBXBuildFile; fileRef = DD0000000000000000000003;};
+		DD0000000000000000000008 = {isa = PBXBuildFile; fileRef = DD0000000000000000000007; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); };};
+		DD0000000000000000000013 = {isa = PBXBuildFile; fileRef = DD0000000000000000000012;};
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		DD000000000000000000000D = {isa = PBXContainerItemProxy; containerPortal = 504EC2FC1FED79650016851F; proxyType = 1; remoteGlobalIDString = DD0000000000000000000014; remoteInfo = StepStampWidget;};
+/* End PBXContainerItemProxy section */
+/* Begin PBXCopyFilesBuildPhase section */
+		DD000000000000000000000E = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (DD0000000000000000000008, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0;};
+/* End PBXCopyFilesBuildPhase section */
+/* Begin PBXTargetDependency section */
+		DD000000000000000000000F = {isa = PBXTargetDependency; target = DD0000000000000000000014; targetProxy = DD000000000000000000000D;};
+/* End PBXTargetDependency section */
+
 /* Begin PBXFileReference section */
+		AA000000000000000000000A /* StepStampSupportPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampSupportPlugin.swift; sourceTree = "<group>"; };
+		AA0000000000000000000009 /* StepStampNotificationPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampNotificationPlugin.swift; sourceTree = "<group>"; };
+		AA0000000000000000000008 /* StepStampStorePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampStorePlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000007 /* StepStampStoryPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampStoryPlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000005 /* StepStampHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampHealthPlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000006 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
@@ -41,6 +61,12 @@
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		DD0000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampWidgetPlugin.swift; sourceTree = "<group>";};
+		DD0000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampWidget.swift; sourceTree = "<group>";};
+		DD0000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>";};
+		DD0000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = StepStampWidget.entitlements; sourceTree = "<group>";};
+		DD0000000000000000000007 = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StepStampWidget.appex; sourceTree = BUILT_PRODUCTS_DIR;};
+		DD0000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>";};
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -52,6 +78,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DD000000000000000000000B = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0;};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -61,6 +88,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
 				504EC3051FED79650016851F /* Products */,
+				DD0000000000000000000009,
 			);
 			sourceTree = "<group>";
 		};
@@ -68,6 +96,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				DD0000000000000000000007,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -87,6 +116,10 @@
 				AA0000000000000000000004 /* PrivacyInfo.xcprivacy */,
 				AA0000000000000000000005 /* StepStampHealthPlugin.swift */,
 				AA0000000000000000000007 /* StepStampStoryPlugin.swift */,
+				AA000000000000000000000A /* StepStampSupportPlugin.swift */,
+				AA0000000000000000000009 /* StepStampNotificationPlugin.swift */,
+				AA0000000000000000000008 /* StepStampStorePlugin.swift */,
+				DD0000000000000000000001,
 				AA0000000000000000000006 /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -94,6 +127,7 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		DD0000000000000000000009 = {isa = PBXGroup; children = (DD0000000000000000000003, DD0000000000000000000005, DD0000000000000000000006, DD0000000000000000000012, ); path = StepStampWidget; sourceTree = "<group>";};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -104,10 +138,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				DD000000000000000000000E,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DD000000000000000000000F,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -117,6 +153,7 @@
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
 		};
+		DD0000000000000000000014 = {isa = PBXNativeTarget; buildConfigurationList = DD0000000000000000000017; buildPhases = (DD000000000000000000000A, DD000000000000000000000B, DD000000000000000000000C, ); buildRules = (); dependencies = (); name = StepStampWidget; productName = StepStampWidget; productReference = DD0000000000000000000007; productType = "com.apple.product-type.app-extension";};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -126,12 +163,14 @@
 				LastSwiftUpdateCheck = 0920;
 				LastUpgradeCheck = 0920;
 				TargetAttributes = {
+					DD0000000000000000000014 = {CreatedOnToolsVersion = 16.0; ProvisioningStyle = Automatic; SystemCapabilities = {com.apple.ApplicationGroups.iOS = {enabled = 1; }; }; };
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
 						ProvisioningStyle = Automatic;
 						SystemCapabilities = {
 							com.apple.HealthKit = { enabled = 1; };
+							com.apple.ApplicationGroups.iOS = { enabled = 1; };
 						};
 					};
 				};
@@ -153,6 +192,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				DD0000000000000000000014,
 			);
 		};
 /* End PBXProject section */
@@ -172,6 +212,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DD000000000000000000000C = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (DD0000000000000000000013, ); runOnlyForDeploymentPostprocessing = 0;};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -185,9 +226,14 @@
 				BB0000000000000000000001 /* StepStampMotionPlugin.swift in Sources */,
 				BB0000000000000000000005 /* StepStampHealthPlugin.swift in Sources */,
 				BB0000000000000000000007 /* StepStampStoryPlugin.swift in Sources */,
+				BB000000000000000000000A /* StepStampSupportPlugin.swift in Sources */,
+				BB0000000000000000000009 /* StepStampNotificationPlugin.swift in Sources */,
+				BB0000000000000000000008 /* StepStampStorePlugin.swift in Sources */,
+				DD0000000000000000000002,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		DD000000000000000000000A = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (DD0000000000000000000004, ); runOnlyForDeploymentPostprocessing = 0;};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXVariantGroup section */
@@ -367,6 +413,8 @@
 			};
 			name = Release;
 		};
+		DD0000000000000000000015 = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = StepStampWidget/StepStampWidget.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = StepStampWidget/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.ugurbilgin.stepstamp.widget; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";}; name = Debug;};
+		DD0000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = {APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = StepStampWidget/StepStampWidget.entitlements; CODE_SIGN_STYLE = Automatic; CURRENT_PROJECT_VERSION = 1; INFOPLIST_FILE = StepStampWidget/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks", ); MARKETING_VERSION = 1.0; PRODUCT_BUNDLE_IDENTIFIER = com.ugurbilgin.stepstamp.widget; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2";}; name = Release;};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -388,6 +436,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		DD0000000000000000000017 = {isa = XCConfigurationList; buildConfigurations = (DD0000000000000000000015, DD0000000000000000000016, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */

@@ -1,3 +1,4 @@
+import {useApp} from '../store/AppContext';
 import { displayedPace } from '../workout/metrics';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Download, ImagePlus, Share2, X } from 'lucide-react';
@@ -42,10 +43,12 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
   const [error, setError] = useState('');
   const [notice,setNotice]=useState('');
   const [actionBusy,setActionBusy]=useState(false);
-  const [theme,setTheme]=useState<'sport'|'sunset'|'mono'>('sport');
+  const {premium}=useApp();
+  const [theme,setTheme]=useState<'sport'|'sunset'|'mono'|'midnight'|'cobalt'>('sport');
+  const activeTheme=!premium.entitled&&(theme==='midnight'||theme==='cobalt')?'sport':theme;
   const [cropY,setCropY]=useState(50);
   const native=nativeStorySupported();
-  const colors = theme==='sunset'?['#6b2545','#34213f','#160f28','#ffe1b5']:theme==='mono'?['#4a4a4a','#242424','#121212','#fff']:['#244c57','#143b40','#071d25','#a3f3da'];
+  const colors = activeTheme==='midnight'?['#2e3450','#101529','#050612','#f9c96f']:activeTheme==='cobalt'?['#1357c2','#10347b','#0a143e','#a7e1ff']:activeTheme==='sunset'?['#6b2545','#34213f','#160f28','#ffe1b5']:activeTheme==='mono'?['#4a4a4a','#242424','#121212','#fff']:['#244c57','#143b40','#071d25','#a3f3da'];
   const canvas = useRef<HTMLCanvasElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -146,7 +149,7 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
     }
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
   // labels are derived solely from locale
-  }, [photo, distanceM, durationSec, unitSystem, locale, title, tr, theme, cropY]);
+  }, [photo, distanceM, durationSec, unitSystem, locale, title, tr, activeTheme, cropY]);
 
   function usePhoto(file?: File) {
     if (!file) return;
@@ -212,7 +215,7 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
       <input ref={cameraInput} aria-label={tr ? 'Kamera fotoğrafı' : 'Camera photo'} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { usePhoto(e.target.files?.[0]); e.target.value = ''; }}/>
       <input ref={photoInput} aria-label={tr ? 'Galeriden fotoğraf' : 'Photo from library'} hidden type="file" accept="image/*" onChange={(e) => { usePhoto(e.target.files?.[0]); e.target.value = ''; }}/>
       <div className="flex flex-wrap gap-2 justify-center" aria-label={tr?'Tasarım':'Template'}>
-        {(['sport','sunset','mono'] as const).map((v,i)=><button key={v} type="button" className={button} aria-pressed={theme===v} onClick={()=>setTheme(v)} style={{borderColor:theme===v?'var(--accent)':'var(--border-hairline)'}}>{(tr?['Spor','Gün batımı','Sade']:['Sport','Sunset','Mono'])[i]}</button>)}
+        {(['sport','sunset','mono','midnight','cobalt'] as const).map((v,i)=>{const locked=i>=3&&!premium.entitled;return <button key={v} type="button" className={button} aria-pressed={activeTheme===v} disabled={locked} title={locked?(tr?'Premium aboneliği gerekir':'Premium required'):undefined} onClick={()=>{if(!locked)setTheme(v)}} style={{borderColor:activeTheme===v?'var(--accent)':'var(--border-hairline)'}}>{(tr?['Spor','Gün batımı','Sade','Gece','Kobalt']:['Sport','Sunset','Mono','Midnight','Cobalt'])[i]}{locked?' 🔒':''}</button>})}
       </div>
       {photo&&<label className="text-xs block">{tr?'Fotoğraf konumu':'Photo framing'} <input type="range" min={0} max={100} value={cropY} onChange={e=>setCropY(Number(e.target.value))} className="w-full"/></label>}
       <div className="grid grid-cols-2 gap-2">

@@ -5,5 +5,9 @@ class StepStampViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(StepStampHealthPlugin())
         bridge?.registerPluginInstance(StepStampStoryPlugin())
         bridge?.registerPluginInstance(StepStampFriendsPlugin())
+        bridge?.registerPluginInstance(StepStampStorePlugin())
+        bridge?.registerPluginInstance(StepStampNotificationPlugin())
+        bridge?.registerPluginInstance(StepStampWidgetPlugin())
+        bridge?.registerPluginInstance(StepStampSupportPlugin())
     }
 }

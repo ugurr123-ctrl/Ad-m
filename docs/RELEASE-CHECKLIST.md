@@ -39,8 +39,14 @@ Apple teknik referans: https://developer.apple.com/documentation/bundleresources
 - [ ] 9:16 PNG'de ölçümler doğru, eksikler boş; GPS koordinatı/EXIF ve HealthKit ölçümleri sosyal ihraca dahil değil. Rota ve konum bilgileri paylaşım görseline eklenmez.
 - [ ] Instagram Hikâye'ye kaydedilen görsel fiziksel iPhone'da doğru boyut/kırpılmayla açılıyor. Uygulama doğrudan paylaşım veya otomatik yayın yapmaz.
 
-## Son kod denetiminde açık olan ilave özellikler
-- [ ] Pro aboneliği ve geri yükleme için StoreKit 2 ürünleri, doğrulama ve sunucu/iPhone testleri. Önizleme artık sahte satın alma durumunu etkinleştirmez.
-- [ ] Gerçek iOS bildirimleri (sistem izni, yerel zamanlamalar, uygulama kapalı testi) ve varsa sunucu push bildirimleri. Web toast'ı bildirim sayılmaz.
-- [ ] Gerçek WidgetKit ana ekran widget'ı, alternatif uygulama ikonu, mağaza değerlendirmesi ve destek gönderim kanalı. Şu an önizlemeler, bilgilendirmeler veya yerel taslak; dışarıya gönderim veya satın alma yapılmaz.
+## Native özellikler ve son dağıtım kapıları
+- [x] StoreKit 2 ürün kimlikleri, doğrulanmış abonelik hakları, satın alma/geri yükleme, gerçek mağaza fiyatı ve bekleyen/iptal edilen işlem durumları kaynak kodunda hazır. Premium yalnız doğrulanmış hakla açılır.
+- [ ] App Store Connect'te `com.ugurbilgin.stepstamp.pro.monthly` ve `com.ugurbilgin.stepstamp.pro.yearly` ürünleri, fiyatlar ve abonelik açıklamaları yapılandırılıp doğrulanır; fiziksel iPhone sandbox satın alma, iptal, süre sonu ve geri yükleme testi yapılır.
+- [x] Kullanıcının iznine bağlı, ayrı ayrı düzenlenebilir sabah/akşam yerel iOS bildirimleri ve test bildirimi kaynak kodunda hazır. Arkadaşlar için sunucu push bildirimi sunulmuyor.
+- [ ] Uygulama arka planda/kapalı iken yerel bildirim teslimi fiziksel iPhone'da doğrulanır.
+- [x] WidgetKit küçük/orta ana ekran widget'ı, App Group ve ayrı extension hedefi kaynak kodunda hazır. Açık izinle yalnız cihaz hareket sensörünün gün içi adım verisi kullanılır; HealthKit/konum/arkadaş verisi gruba yazılmaz. Widget anlık veri garantisi vermez.
+- [x] Kullanıcının kendi e-posta uygulamasından isteğe bağlı destek yazışması hazır. Otomatik mesaj veya sağlık verisi gönderilmez.
+- [ ] Ana uygulama ve widget için aynı takım, dağıtım sertifikası, App Group ve aynı sürüm/build numarasıyla Xcode arşivi alınır; imzalı IPA doğrulanır. Apple Developer iki App ID ve profil yapılandırması hazır, yerel Linux testi Xcode derlemesi değildir.
+- [ ] Gerçek iPhone'da widget ekleme, veri yokluğu, gece yarısı sıfırlaması, widget izni iptali ve destek e-posta iptali test edilir.
+- [ ] Alternatif uygulama simgeleri kurulmadı; mağaza değerlendirme bağlantısı yalnız doğrulanmış mağaza kaydıyla açılmalı.
 - [x] Günlük, haftalık ve aylık adım hedefi ilerlemesi görüntülemek için izinli ve ölçülmüş günler kullanılır; gerçek sıfır ile eksik veri ayrılır. HealthKit ölçümleri kalıcı AppState veya arkadaş API'sine yazılmaz.

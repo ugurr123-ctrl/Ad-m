@@ -23,7 +23,7 @@ import { AppProvider, useApp } from './store/AppContext';
 import { MainTab, QuickActionType } from './types';
 
 const AppShell: React.FC = () => {
-  const { state, toastMessage, t, formatNum } = useApp();
+  const { state, premium, toastMessage, t, formatNum } = useApp();
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [insightsInitialSub, setInsightsInitialSub] = useState<'insights' | 'awards'>('insights');
   const [quickMenuOpen, setQuickMenuOpen] = useState(false);

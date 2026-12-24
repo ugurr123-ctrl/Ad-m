@@ -13,7 +13,7 @@ interface InsightsAwardsViewProps {
 export const InsightsAwardsView: React.FC<InsightsAwardsViewProps> = ({
   initialSubTab = 'insights', onOpenSettings,
 }) => {
-  const {state, lang, locale, t, formatNum, health, healthStatus, healthOptIn, connectHealth, refreshHealth, deviceSteps} = useApp();
+  const {state, premium, lang, locale, t, formatNum, health, healthStatus, healthOptIn, connectHealth, refreshHealth, deviceSteps} = useApp();
   const [tab,setTab] = useState(initialSubTab);
   const [range,setRange] = useState<7|30>(7);
   const [metric,setMetric] = useState<'steps'|'distanceM'|'activeCalories'>('steps');
@@ -57,6 +57,15 @@ export const InsightsAwardsView: React.FC<InsightsAwardsViewProps> = ({
         <p className="text-xs text-[var(--text-muted)]">{measured.length}/{range} {tr?'gün ölçümü var. Boş çizgiler veri olmayan günler.':'days measured. Outlined marks mean no data.'}</p>
       </section>
       <div className="grid grid-cols-2 gap-3"><section className="surface-card rounded-2xl p-4"><TrendingUp className="w-5 h-5 text-[var(--accent)] mb-2"/><p className="text-xs text-[var(--text-muted)]">{t('ins.bestDay')}</p><strong className="text-xl">{value(best?.value??null)}</strong><p className="text-xs">{best?new Date(best.day+'T12:00:00').toLocaleDateString(locale):''}</p></section><section className="surface-card rounded-2xl p-4"><Flame className="w-5 h-5 text-amber-500 mb-2"/><p className="text-xs text-[var(--text-muted)]">{t('ins.currentStreak')}</p><strong className="text-xl">{maximum===null?noData:streak+' '+t('nav.days')}</strong></section></div>
+      {premium.entitled && <section className="surface-card rounded-3xl p-4 space-y-3">
+        <div className="flex items-center gap-2"><TrendingUp className="text-[var(--accent)]"/><h2 className="font-display font-bold">{tr?'Premium aktivite analizi':'Premium activity analysis'}</h2></div>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="surface-subtle p-3 rounded-xl"><p className="text-xs">{tr?'30 günde hedefe ulaşma':'Goal achievement in 30 days'}</p><strong className="text-xl">{all.some(v=>v!==null)?formatNum(all.filter(v=>v!==null&&v>=state.profile.dailyStepGoal).length/all.filter(v=>v!==null).length*100)+'%':noData}</strong></div>
+          <div className="surface-subtle p-3 rounded-xl"><p className="text-xs">{tr?'Ölçülen günler':'Measured days'}</p><strong className="text-xl">{all.filter(v=>v!==null).length}/30</strong></div>
+        </div>
+        <p className="text-xs text-[var(--text-muted)]">{tr?'Haftanın günlerine göre ölçülen adım ortalaması':'Measured step average by weekday'}</p>
+        {Array.from({length:7},(_,i)=>{const rows=dayKeys(30).map((d,index)=>({date:new Date(d+'T12:00:00'),count:all[index]})).filter(r=>r.date.getDay()===i&&r.count!==null);return <div key={i} className="flex justify-between text-sm border-b border-[var(--border-hairline)] pb-2"><span>{new Intl.DateTimeFormat(locale,{weekday:'long'}).format(new Date(2024,0,7+i))}</span><strong>{rows.length?formatNum(rows.reduce((a,r)=>a+r.count!,0)/rows.length):noData}</strong></div>})}
+      </section>}
       <section className="surface-card rounded-3xl p-4"><h2 className="font-display font-bold mb-3">{tr?'Günlük veriler':'Daily readings'}</h2>{[...samples].reverse().map(s=><div key={s.day} className="flex justify-between py-2.5 border-b border-[var(--border-hairline)] text-sm"><span>{new Date(s.day+'T12:00:00').toLocaleDateString(locale,{day:'numeric',month:'short'})}</span><strong>{value(s.value)} {s.value!==null?unit:''}</strong></div>)}</section>
     </>:<section className="surface-card rounded-3xl p-5 space-y-4"><div className="flex gap-3 items-center"><Award className="w-8 h-8 text-[var(--accent)]"/><div><h2 className="font-display font-bold text-lg">{tr?'Son 30 günün başarıları':'Last 30 days’ milestones'}</h2><p className="text-xs text-[var(--text-muted)]">{tr?'Rozetler sadece ölçülmüş adımlarla açılır.':'Badges unlock only from measured steps.'}</p></div></div>
       {[1000,3000,5000,10000,20000].map(goal=><div key={goal} className="surface-subtle rounded-2xl p-3 flex gap-3 items-center"><div className="w-12 h-12 rounded-xl grid place-items-center" style={{backgroundColor:(maximum??0)>=goal?'var(--accent-soft)':'var(--bg-surface-solid)'}}>{maximum!==null&&maximum>=goal?<Award className="w-6 h-6 text-[var(--accent)]"/>:<Lock className="w-5 h-5 text-[var(--text-muted)]"/>}</div><div className="flex-1"><strong>{formatNum(goal)} {t('nav.stepUnit')}</strong><p className="text-xs text-[var(--text-muted)]">{maximum===null?noData:formatNum(Math.min(maximum,goal))+' / '+formatNum(goal)}</p><div className="mt-2 h-1.5 rounded-full bg-[var(--border-hairline)]"><div className="h-full bg-[var(--accent)] rounded-full" style={{width:Math.min(100,(maximum??0)/goal*100)+'%'}}/></div></div></div>)}

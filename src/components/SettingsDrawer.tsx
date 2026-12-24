@@ -33,6 +33,10 @@ import {
 import { ACCENT_SWATCHES, computeBmi, formatWeight, useApp } from '../store/AppContext';
 import { getLanguageMeta, LANGUAGES } from '../i18n';
 import { ThemeMode } from '../types';
+import StepNotificationPanel from './StepNotificationPanel';
+import { StepPremiumPanel } from './StepPremiumPanel';
+import { StepSupportPanel } from './StepSupportPanel';
+import { StepWidgetPanel } from './StepWidgetPanel';
 import { HealthAccessPanel } from './HealthAccessPanel';
 import { ProfileNumberSelect } from './ProfileNumberSelect';
 
@@ -62,7 +66,7 @@ type SubPanel =
 
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose }) => {
   const {
-    state,
+    state, premium,
     lang,
     t,
     formatNum,
@@ -289,7 +293,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                   <div>
                     <p className="font-display font-bold text-base">{profile.name}</p>
                     <p className="text-xs text-[var(--text-muted)]">
-                      {t('nav.standardPlan')}
+                      {premium.entitled?t('nav.proMember'):t('nav.standardPlan')}
                     </p>
                   </div>
                 </div>
@@ -315,12 +319,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
             </form>
           )}
 
-          {subPanel === 'pro' && (
-            <div className="surface-card rounded-2xl p-5 space-y-3">
-              <h3 className="font-display text-lg font-bold">StepStamp Pro</h3>
-              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'Abonelik satın alma ve geri yükleme henüz etkin değil. Şu anda uygulama ücretsiz kullanılabilir; ödeme alınmaz.':'Subscriptions and restore purchases are not enabled yet. The app is currently free; no payment is taken.'}</p>
-            </div>
-          )}
+          {subPanel === 'pro' && <StepPremiumPanel premium={premium} lang={lang} onPrivacy={()=>setSubPanel('privacy')} />}
 
           {subPanel === 'watch' && (
             <div className="space-y-4">
@@ -388,37 +387,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
             </div>
           )}
 
-          {subPanel === 'notifications' && (
-            <div className="surface-card rounded-2xl p-5 space-y-3">
-              <h3 className="font-display font-bold">{t('set.notifications')}</h3>
-              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'iPhone arka plan bildirimleri henüz etkin değil. Hatırlatıcılar bu sürümde gönderilmez.':'Background iPhone notifications are not enabled yet. Reminders are not delivered in this version.'}</p>
-            </div>
-          )}
-
-          {subPanel === 'widgets' && (
-            <div className="space-y-4">
-              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'Bu kart yalnızca önizlemedir. iPhone ana ekran widget’ı henüz kullanıma açık değil.':'Preview only. An iPhone Home Screen widget is not available yet.'}</p>
-              <div className="surface-card rounded-3xl p-5 flex items-center justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
-                    {t('nav.today')} · StepStamp
-                  </p>
-                  <p className="font-mono-num text-3xl font-bold mt-1">
-                    {formatNum(state.todaySteps)}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {t('nav.goal')}: {formatNum(profile.dailyStepGoal)} {t('nav.stepUnit')}
-                  </p>
-                </div>
-                <div
-                  className="w-16 h-16 rounded-2xl flex items-center justify-center font-mono-num font-bold text-sm"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                >
-                  {goalPct}%
-                </div>
-              </div>
-            </div>
-          )}
+          {subPanel === 'notifications' && <StepNotificationPanel />}
+          {subPanel === 'widgets' && <StepWidgetPanel />}
 
           {subPanel === 'stickers' && (
             <div className="space-y-4">
@@ -532,31 +502,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                 })}
               </div>
 
-              <form
-                className="surface-card rounded-2xl p-4 space-y-3"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!supportMessage.trim()) return;
-                  try { await navigator.clipboard.writeText(supportMessage); showToast(lang==='tr'?'Taslak kopyalandı. Gönderilmedi.':'Draft copied. Not sent.'); } catch { showToast(lang==='tr'?'Kopyalanamadı; metni seçip kopyalayabilirsin.':'Copy failed; you can select and copy the text.'); }
-                }}
-              >
-                <p className="text-sm font-bold">{lang==='tr'?'Destek mesajı taslağı':'Support message draft'}</p><p className="text-xs text-[var(--text-muted)]">{lang==='tr'?'Mesaj gönderilmez; taslağı kopyalayabilirsin.':'No message is sent; you can copy your draft.'}</p>
-                <textarea
-                  rows={3}
-                  value={supportMessage}
-                  onChange={(e) => setSupportMessage(e.target.value)}
-                  placeholder={t('set.supportPlaceholder')}
-                  className="w-full p-3 rounded-xl surface-subtle border border-[var(--border-hairline)] text-sm resize-none"
-                />
-                <button
-                  type="submit"
-                  className="w-full min-h-[44px] rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
-                  style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                >
-                  <Send className="w-4 h-4" />
-                  <span>{lang==='tr'?'Taslağı kopyala':'Copy draft'}</span>
-                </button>
-              </form>
+              <StepSupportPanel />
             </div>
           )}
 
@@ -638,7 +584,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                 {subPanel === 'privacy' ? t('ob.s9Privacy') : t('ob.s9Terms')}
               </h3>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                {subPanel==='privacy' ? (lang==='tr'?'Apple Sağlık ölçümleri yalnızca izninle cihazda okunur; sunucuya, yedek dosyasına ve sosyal paylaşımlara aktarılmaz. Arkadaşlık için hesap ve davet verileri sunucuda tutulur. Yalnızca onayladığın arkadaşlara ayrıca seçtiğin adım toplamı veya yaklaşık konum gönderilir; bunları kaldırabilir ve hesabını silebilirsin. Kamera ve antrenman fotoğrafları cihazda işlenir.':'Apple Health measurements are read only with permission on your device; they are not sent to the server, backups, or social posts. The optional friends service stores account and invitation data. Steps or approximate location are shared separately only when you confirm for an accepted friend; you can revoke sharing or delete your account. Camera and workout photos are processed on your device.') : (lang==='tr'?'StepStamp şu anda ücretsizdir. Abonelik ve ücretsiz deneme henüz etkin değildir; ödeme alınmaz.':'StepStamp is currently free. Subscriptions and free trials are not enabled; no payment is taken.')}
+                {subPanel==='privacy' ? (lang==='tr'?'Apple Sağlık ölçümleri yalnızca izninle cihazda okunur; sunucuya, yedek dosyasına ve sosyal paylaşımlara aktarılmaz. Arkadaşlık için hesap ve davet verileri sunucuda tutulur. Yalnızca onayladığın arkadaşlara ayrıca seçtiğin adım toplamı veya yaklaşık konum gönderilir; bunları kaldırabilir ve hesabını silebilirsin. Kamera ve antrenman fotoğrafları cihazda işlenir. Etkinleştirilen widget sadece izinli iPhone hareket sensörü günlük toplamını cihazda paylaşır; Apple Sağlık verisi widget’a aktarılmaz. Destek e-postası yalnızca sen göndermeyi seçersen iletilir.':'Apple Health measurements are read only with permission on your device; they are not sent to the server, backups, or social posts. The optional friends service stores account and invitation data. Steps or approximate location are shared separately only when you confirm for an accepted friend; you can revoke sharing or delete your account. Camera and workout photos are processed on your device. The opt-in widget shares only an authorized iPhone motion-sensor daily total on your device, never Apple Health data. Support email is sent only if you choose to send it.') : (lang==='tr'?'Temel özellikler ücretsizdir. İsteğe bağlı Premium aboneliği, satın alma ekranındaki App Store fiyatıyla otomatik yenilenir. Aboneliği Apple Hesabı abonelik ayarlarından yönetebilir veya iptal edebilirsin.':'Core features are free. Optional Premium subscriptions automatically renew at the App Store price shown before purchase. Manage or cancel your subscription in Apple Account subscription settings.')}
               </p>
             </div>
           )}
@@ -681,10 +627,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                     </span>
                     <div>
                       <p className="text-sm font-bold">
-                        StepStamp Pro
+                        StepStamp Premium
                       </p>
                       <p className="text-xs text-[var(--text-muted)]">
-                        {lang==='tr'?'Henüz kullanıma açık değil':'Not available yet'}
+                        {premium.entitled ? (lang==='tr'?'Etkin abonelik':'Active subscription') : (lang==='tr'?'Planları incele':'View plans')}
                       </p>
                     </div>
                   </div>

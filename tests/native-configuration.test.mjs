@@ -21,3 +21,21 @@ test('story bridge presents the native share sheet, never posts to social servic
  assert.match(native,/UIImagePickerController/);
  assert.doesNotMatch(native,/URLSession|https?:\/\/|HealthKit|UIPasteboard/);
 });
+test('StoreKit, notification, widget and support bridges are registered and embedded',()=>{
+ const registration=read('ios/App/App/StepStampViewController.swift');
+ const project=read('ios/App/App.xcodeproj/project.pbxproj');
+ for(const plugin of ['StepStampStorePlugin','StepStampNotificationPlugin','StepStampWidgetPlugin','StepStampSupportPlugin']){
+   assert.ok(registration.includes('registerPluginInstance('+plugin+'())'));
+   if(plugin==='StepStampWidgetPlugin'){
+     assert.match(project,/DD0000000000000000000001 = .*path = StepStampWidgetPlugin\.swift/);
+     assert.match(project,/DD0000000000000000000002 = .*fileRef = DD0000000000000000000001/);
+     assert.match(project,/DD0000000000000000000002,/);
+   }else assert.ok(project.includes(plugin+'.swift in Sources'));
+ }
+ assert.match(project,/StepStampWidget\.appex/);
+ assert.match(project,/com\.ugurbilgin\.stepstamp\.widget/);
+ for(const path of ['ios/App/App/App.entitlements','ios/App/StepStampWidget/StepStampWidget.entitlements']){
+   assert.match(read(path),/group\.com\.ugurbilgin\.stepstamp/);
+ }
+ assert.match(read('ios/App/App/StepStampSupportPlugin.swift'),/MFMailComposeViewController/);
+});

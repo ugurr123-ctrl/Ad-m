@@ -1,3 +1,5 @@
+import { useStepPremium, type StepPremium } from '../native/storeKit';
+import { useStepWidgetSync } from '../native/stepWidget';
 import { healthKitSupported, readHealthKit, type HealthKitResult } from '../native/healthKit';
 import { useDeviceSteps, type DeviceSteps } from '../native/useDeviceSteps';
 import { isAppBackup } from './validateBackup';
@@ -284,6 +286,7 @@ export function getInitials(name: string): string {
 
 interface AppContextValue {
   deviceSteps: DeviceSteps;
+  premium: StepPremium;
   health: HealthKitResult | null;
   healthStatus: 'idle' | 'loading' | HealthKitResult['status'];
   healthOptIn: boolean;
@@ -370,6 +373,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const deviceSteps = useDeviceSteps();
+  const premium = useStepPremium();
+  useStepWidgetSync(deviceSteps,state.profile.dailyStepGoal);
 
   // A separate opt-in flag prevents old file-import settings from being mistaken
   // for native HealthKit consent. Health measurements never enter AppState/storage.
@@ -490,7 +495,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const value = useMemo<AppContextValue>(
     () => ({
       state,
-      deviceSteps,
+      deviceSteps, premium,
       health, healthStatus, healthOptIn, connectHealth, refreshHealth, disconnectHealth,
       lang: activeLang,
       locale: activeLocale,
@@ -918,7 +923,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       },
     }),
-    [state, toastMessage, deviceSteps, health, healthStatus, healthOptIn, connectHealth, refreshHealth, disconnectHealth]
+    [state, toastMessage, deviceSteps, premium, health, healthStatus, healthOptIn, connectHealth, refreshHealth, disconnectHealth]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
