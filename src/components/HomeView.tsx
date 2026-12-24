@@ -6,6 +6,7 @@ import {
   Activity,
   Award,
   ChevronRight,
+  Camera,
   Flame,
   Footprints,
   Heart,
@@ -37,6 +38,7 @@ import { MainTab, PeriodTab, QuickActionType } from '../types';
 import { localDate } from '../workout/metrics';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { StepDial } from './StepDial';
+import { RunStoryStudio } from './RunStoryStudio';
 
 import { weeklyStepsStorage } from '../friends/share';
 
@@ -249,6 +251,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     syncFromHealthApp,
     enableHealthMetricAndSync,
   } = useApp();
+  const [storyOpen,setStoryOpen]=useState(false);
   const [period, setPeriod] = useState<PeriodTab>('G');
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(6);
   const currentDate=new Date();
@@ -412,11 +415,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
             </div>
             <button
               type="button"
-              onClick={onOpenShare}
+              onClick={()=>setStoryOpen(true)}
               className="min-w-[40px] sm:min-w-[44px] min-h-[40px] sm:min-h-[44px] px-2.5 sm:px-3 rounded-xl surface-card hover:border-[var(--border-strong)] flex items-center justify-center gap-2 text-xs font-semibold transition-colors"
               aria-label={t('nav.share')}
             >
-              <Share2 className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+              <Camera className="w-4 h-4" style={{ color: 'var(--accent)' }} />
               <span className="hidden sm:inline">{t('nav.share')}</span>
             </button>
           </div>
@@ -475,6 +478,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             </div>
 
+            <button type="button" onClick={()=>setStoryOpen(true)} className="w-full rounded-2xl bg-[var(--accent)] text-[var(--accent-contrast)] p-4 flex items-center gap-3 text-start">
+              <Camera size={30} className="shrink-0"/><span className="flex-1"><strong className="block">{tr?'Koşu hikâyesi':'Workout story'}</strong><span className="text-xs opacity-85">{tr?'Fotoğraf çek • Instagram 9:16 • Antrenman verilerin':'Take a photo • Instagram 9:16 • Workout stats'}</span></span><ChevronRight size={18}/>
+            </button>
+            {storyOpen&&<RunStoryStudio onClose={()=>setStoryOpen(false)} onStart={()=>onOpenAction('workout')}/>}
             {/* Subtle Health App Sync Attribution Line */}
             <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--text-muted)] text-center">
               <Heart className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />

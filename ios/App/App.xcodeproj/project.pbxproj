@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BB0000000000000000000007 /* StepStampStoryPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000007 /* StepStampStoryPlugin.swift */; };
 		BB0000000000000000000005 /* StepStampHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* StepStampHealthPlugin.swift */; };
 		BB0000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* PrivacyInfo.xcprivacy */; };
 		BB0000000000000000000003 /* StepStampFriendsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* StepStampFriendsPlugin.swift */; };
@@ -23,6 +24,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AA0000000000000000000007 /* StepStampStoryPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampStoryPlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000005 /* StepStampHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampHealthPlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000006 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -84,6 +86,7 @@
 				504EC3131FED79650016851F /* Info.plist */,
 				AA0000000000000000000004 /* PrivacyInfo.xcprivacy */,
 				AA0000000000000000000005 /* StepStampHealthPlugin.swift */,
+				AA0000000000000000000007 /* StepStampStoryPlugin.swift */,
 				AA0000000000000000000006 /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
@@ -181,6 +184,7 @@
 				BB0000000000000000000002 /* StepStampViewController.swift in Sources */,
 				BB0000000000000000000001 /* StepStampMotionPlugin.swift in Sources */,
 				BB0000000000000000000005 /* StepStampHealthPlugin.swift in Sources */,
+				BB0000000000000000000007 /* StepStampStoryPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

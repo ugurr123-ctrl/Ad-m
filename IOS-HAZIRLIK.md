@@ -10,3 +10,9 @@
 - TestFlight öncesi kontrol: temiz kurulum; izin reddi/revizyonu; 0 adım; yürüme ve ekran kapanıp/açılınca güncel sayaç; gece yarısı; cihaz saat dilimi geçişi; çevrimdışı; iptal; kamera/galeri/Share Sheet; GPS yetki reddi; gerçek Keyubu HTTPS hizmetinde iki telefonda kayıt, giriş, davet, paylaşma, izin durdurma, çıkış ve hesap silme.
 
 Kaynak: [Apple CMPedometer](https://developer.apple.com/documentation/coremotion/cmpedometer) ve [geçmiş adım sorgusu](https://developer.apple.com/documentation/coremotion/cmpedometer/querypedometerdata%28from%3Ato%3Awithhandler%3A%29?changes=_1). Native kurtarma kodu yalnızca kayıt/kurtarma yanıtında kullanıcıya gösterilir; bearer oturum anahtarı hiçbir zaman JavaScript’e dönmez.
+
+### Koşu hikâyesi ve Instagram paylaşımı
+- Paylaşım için StepStamp içinde kaydedilmiş GPS veya açıkça girilmiş manuel antrenmanı seç. SağlıkKit okuma verileri bu sosyal dışa aktarım akışından ayrı kalır; eksik ölçümler görselde uydurulmaz.
+- Kamera ve galeri erişimi kullanıcı seçimiyle başlatılır. Hikâye 1080×1920 PNG olarak cihazda hazırlanır. Fotoğraf ve koşu istatistikleri kendiliğinden sunucuya, Instagram'a veya başka bir uygulamaya gönderilmez.
+- Kullanıcı Galeri'ye Kaydet veya sistem Paylaş menüsünü seçebilir. Instagram'ın paylaşım menüsünde bulunması cihazdaki uygulama/işletim sistemi desteğine bağlıdır; gerekirse galeriye kaydedip Instagram Hikâye'yi açar.
+- Fiziksel iPhone şart: kamera izin reddi/iptal, ön/arka kamera, yatay/dikey fotoğraf, Fotoğraflar'a ekleme yetkisi, paylaşım menüsü ve Instagram'da görselin kırpılmaması. Tarayıcı köprü testleri bunları doğrulamaz.

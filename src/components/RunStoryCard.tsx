@@ -1,6 +1,7 @@
 import { displayedPace } from '../workout/metrics';
 import { useEffect, useRef, useState } from 'react';
 import { Camera, Download, ImagePlus, Share2, X } from 'lucide-react';
+import { nativeStorySupported, takeStoryPhoto, saveStoryToPhotos, shareStoryNative } from '../native/storyPhoto';
 
 type Props = {
   distanceM: number;
@@ -39,6 +40,12 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
   const [exported, setExported] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice,setNotice]=useState('');
+  const [actionBusy,setActionBusy]=useState(false);
+  const [theme,setTheme]=useState<'sport'|'sunset'|'mono'>('sport');
+  const [cropY,setCropY]=useState(50);
+  const native=nativeStorySupported();
+  const colors = theme==='sunset'?['#6b2545','#34213f','#160f28','#ffe1b5']:theme==='mono'?['#4a4a4a','#242424','#121212','#fff']:['#244c57','#143b40','#071d25','#a3f3da'];
   const canvas = useRef<HTMLCanvasElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
@@ -59,16 +66,16 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
     const paint = (img?: HTMLImageElement) => {
       if (!active) return;
       const gradient = ctx.createLinearGradient(40, 100, width, height);
-      gradient.addColorStop(0, '#244c57');
-      gradient.addColorStop(0.48, '#143b40');
-      gradient.addColorStop(1, '#071d25');
+      gradient.addColorStop(0, colors[0]);
+      gradient.addColorStop(0.48, colors[1]);
+      gradient.addColorStop(1, colors[2]);
       ctx.fillStyle = gradient;
       ctx.fillRect(0, 0, width, height);
       if (img) {
         const crop = Math.max(width / img.naturalWidth, height / img.naturalHeight);
         const w = img.naturalWidth * crop;
         const h = img.naturalHeight * crop;
-        ctx.drawImage(img, (width - w) / 2, (height - h) / 2, w, h);
+        ctx.drawImage(img, (width - w) / 2, (height - h) * cropY / 100, w, h);
       } else {
         ctx.strokeStyle = '#7ddacd4b';
         ctx.lineWidth = 5;
@@ -83,37 +90,40 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
       const shade = ctx.createLinearGradient(0, 0, 0, height);
       shade.addColorStop(0, '#041a22b0');
       shade.addColorStop(.20, '#041a2228');
-      shade.addColorStop(.52, '#041a221a');
+      shade.addColorStop(.52, '#041a2240');
       shade.addColorStop(.77, '#041a22dd');
       shade.addColorStop(1, '#041a22fa');
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, width, height);
-      ctx.fillStyle = '#a3f3da';
+      ctx.fillStyle = colors[3];
       ctx.font = '700 35px system-ui, sans-serif';
       ctx.fillText('StepStamp', 80, 145);
       ctx.fillRect(80, 178, 65, 5);
 
-      ctx.fillStyle = '#fff';
-      ctx.font = '800 82px system-ui, sans-serif';
-      ctx.fillText(title, 80, 1305, 920);
-      ctx.fillStyle = '#c8f5e7';
-      ctx.font = '600 31px system-ui, sans-serif';
-      ctx.fillText(tr ? 'ANTRENMAN ÖZETİ' : 'ACTIVITY RECAP', 84, 1364);
-      ctx.fillStyle = '#d7f2e953';
-      ctx.fillRect(84, 1435, 912, 3);
-      const stats = formatRunStoryStats(distanceM, durationSec, unitSystem, locale);
-      stats.forEach(({value}, i) => {
-        const x = 84 + i * 310;
-        ctx.fillStyle = '#bbdcd5';
-        ctx.font = '650 27px system-ui, sans-serif';
-        ctx.fillText(labels[i], x, 1504, 270);
-        ctx.fillStyle = '#fff';
-        ctx.font = '800 51px system-ui, sans-serif';
-        ctx.fillText(value, x, 1581, 268);
-      });
-      ctx.fillStyle = '#a3f3da';
+      ctx.fillStyle = '#e9fff9';
+      ctx.font = '750 48px system-ui, sans-serif';
+      ctx.fillText(title.toLocaleUpperCase(locale), 84, 1105, 910);
+      ctx.fillStyle = colors[3];
       ctx.font = '650 32px system-ui, sans-serif';
-      ctx.fillText(tr ? 'Bir adım daha.' : 'One step further.', 84, 1730);
+      ctx.fillText(labels[0], 86, 1180);
+      const stats = formatRunStoryStats(distanceM, durationSec, unitSystem, locale);
+      ctx.fillStyle = '#fff';
+      ctx.font = '900 142px system-ui, sans-serif';
+      ctx.fillText(stats[0].value, 78, 1320, 918);
+      ctx.fillStyle = '#d7f2e953';
+      ctx.fillRect(84, 1384, 912, 3);
+      stats.slice(1).forEach(({value}, i) => {
+        const x = 84 + i * 475;
+        ctx.fillStyle = '#bbdcd5';
+        ctx.font = '700 33px system-ui, sans-serif';
+        ctx.fillText(labels[i+1], x, 1454, 440);
+        ctx.fillStyle = '#fff';
+        ctx.font = '800 78px system-ui, sans-serif';
+        ctx.fillText(value, x, 1540, 437);
+      });
+      ctx.fillStyle = colors[3];
+      ctx.font = '650 32px system-ui, sans-serif';
+      ctx.fillText(tr ? 'Bir adım daha.' : 'One step further.', 84, 1640);
       target.toBlob((blob) => {
         if (!active) return;
         if (blob) setExported(new File([blob], 'stepstamp-aktivite-hikayesi.png', { type: 'image/png' }));
@@ -136,7 +146,7 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
     }
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
   // labels are derived solely from locale
-  }, [photo, distanceM, durationSec, unitSystem, locale, title, tr]);
+  }, [photo, distanceM, durationSec, unitSystem, locale, title, tr, theme, cropY]);
 
   function usePhoto(file?: File) {
     if (!file) return;
@@ -148,8 +158,9 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
     setPhoto(file);
   }
 
-  const save = () => {
-    if (!exported) return;
+  const save = async () => {
+    if (!exported || actionBusy) return;
+    if (native) { setActionBusy(true); setError(''); setNotice(''); try {const result=await saveStoryToPhotos(exported); if(result.saved)setNotice(tr?'Fotoğraf galerine kaydedildi. Instagram hikâyesinde galeriden seçebilirsin.':'Saved to Photos. Choose it in your Instagram story.');}catch{setError(tr?'Fotoğraflar’a kaydedilemedi. İzinleri kontrol et.':'Unable to save to Photos. Check permissions.');}finally{setActionBusy(false);}return;}
     const url = URL.createObjectURL(exported);
     const a = document.createElement('a');
     a.href = url;
@@ -161,16 +172,30 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
   };
 
   const share = async () => {
-    if (!exported) return;
+    if (!exported || actionBusy) return;
     const data = { files: [exported] };
+    setActionBusy(true);setError('');setNotice('');
     try {
-      if (!navigator.share || !navigator.canShare?.(data)) { save(); return; }
+      if(native) {await shareStoryNative(exported); return;}
+      if (!navigator.share || !navigator.canShare?.(data)) {
+        setNotice(tr?'Bu cihazda paylaşım menüsü yok. PNG’yi kaydet ve Instagram’da seç.':'Sharing is unavailable here. Save the PNG and select it in Instagram.');
+        return;
+      }
       await navigator.share(data);
     } catch (e) {
       if (!(e instanceof DOMException) || e.name !== 'AbortError') {
-        setError(tr ? 'Paylaşım açılamadı. PNG’yi kaydedebilirsin.' : 'Sharing was unavailable. You can save the PNG.');
+        setError(tr ? 'Paylaşım açılamadı. Görseli kaydedebilirsin.' : 'Sharing was unavailable. You can save the image.');
       }
-    }
+    } finally {setActionBusy(false);}
+  };
+
+  const capture = async () => {
+    if(actionBusy)return;
+    if(!native){cameraInput.current?.click();return;}
+    setActionBusy(true);setError('');setNotice('');
+    try { const photo=await takeStoryPhoto(); if(photo)usePhoto(photo); }
+    catch {setError(tr?'Kamera açılamadı. Kamera iznini kontrol et veya galeriden seç.':'Camera unavailable. Check camera permission or choose a photo.');}
+    finally{setActionBusy(false);}
   };
 
   const button = 'flex min-h-11 min-w-0 items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-sm font-semibold text-[var(--text-primary)] disabled:opacity-50';
@@ -179,22 +204,27 @@ export function RunStoryCard({ distanceM, durationSec, activity, unitSystem = 'm
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-xl font-extrabold">{tr ? 'Antrenman hikâyesi' : 'Activity story'}</h2>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">{tr ? 'Fotoğrafına mesafe, süre ve temponu ekle.' : 'Add distance, time and pace to a photo.'}</p>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">{tr ? 'Instagram hikâyesine uygun 9:16 fotoğrafına mesafe, süre ve temponu ekle.' : 'Add distance, time and pace to a 9:16 Instagram-ready photo.'}</p>
         </div>
         {onClose && <button type="button" className={button} onClick={onClose} aria-label={tr ? 'Kapat' : 'Close'}><X size={18}/></button>}
       </div>
-      <canvas ref={canvas} width={width} height={height} role="img" aria-label={tr ? '1080 × 1920 antrenman görseli önizlemesi' : '1080 × 1920 activity image preview'} className="mx-auto block aspect-[9/16] w-full max-w-56 rounded-2xl bg-[#143b40]" />
+      <canvas ref={canvas} width={width} height={height} role="img" aria-label={tr ? '1080 × 1920 antrenman görseli önizlemesi' : '1080 × 1920 activity image preview'} className="mx-auto block aspect-[9/16] w-full max-w-[240px] rounded-2xl bg-[#143b40]" />
       <input ref={cameraInput} aria-label={tr ? 'Kamera fotoğrafı' : 'Camera photo'} hidden type="file" accept="image/*" capture="environment" onChange={(e) => { usePhoto(e.target.files?.[0]); e.target.value = ''; }}/>
       <input ref={photoInput} aria-label={tr ? 'Galeriden fotoğraf' : 'Photo from library'} hidden type="file" accept="image/*" onChange={(e) => { usePhoto(e.target.files?.[0]); e.target.value = ''; }}/>
+      <div className="flex flex-wrap gap-2 justify-center" aria-label={tr?'Tasarım':'Template'}>
+        {(['sport','sunset','mono'] as const).map((v,i)=><button key={v} type="button" className={button} aria-pressed={theme===v} onClick={()=>setTheme(v)} style={{borderColor:theme===v?'var(--accent)':'var(--border-hairline)'}}>{(tr?['Spor','Gün batımı','Sade']:['Sport','Sunset','Mono'])[i]}</button>)}
+      </div>
+      {photo&&<label className="text-xs block">{tr?'Fotoğraf konumu':'Photo framing'} <input type="range" min={0} max={100} value={cropY} onChange={e=>setCropY(Number(e.target.value))} className="w-full"/></label>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" className={button} onClick={() => cameraInput.current?.click()}><Camera size={17}/>{tr ? 'Fotoğraf çek' : 'Take photo'}</button>
+        <button type="button" className={button} disabled={actionBusy} onClick={()=>void capture()}><Camera size={17}/>{tr ? 'Fotoğraf çek' : 'Take photo'}</button>
         <button type="button" className={button} onClick={() => photoInput.current?.click()}><ImagePlus size={17}/>{tr ? 'Galeriden seç' : 'Choose photo'}</button>
-        <button type="button" className={button} disabled={!exported || busy} onClick={save}><Download size={17}/>{tr ? 'PNG kaydet' : 'Save PNG'}</button>
-        <button type="button" className={button} disabled={!exported || busy} onClick={() => void share()}><Share2 size={17}/>{tr ? 'Paylaş' : 'Share'}</button>
+        <button type="button" className={button} disabled={!exported || busy || actionBusy} onClick={()=>void save()}><Download size={17}/>{native?(tr?'Galeriye kaydet':'Save to Photos'):(tr?'PNG kaydet':'Save PNG')}</button>
+        <button type="button" className={button} disabled={!exported || busy || actionBusy} onClick={() => void share()}><Share2 size={17}/>{tr ? 'Paylaş' : 'Share'}</button>
       </div>
       {photo && <button type="button" className="min-h-11 text-sm font-semibold underline" onClick={() => { setExported(null); setPhoto(null); }}>{tr ? 'Fotoğrafı kaldır' : 'Remove photo'}</button>}
       <p className="text-xs leading-5 text-[var(--text-secondary)]">{tr ? 'Fotoğraf cihazında işlenir. Görsele konum bilgisi eklenmez.' : 'Your photo stays on this device. No location is added to the export.'}</p>
       {busy && <p role="status" className="text-sm">{tr ? 'Görsel hazırlanıyor…' : 'Preparing image…'}</p>}
+      {notice && <p role="status" className="text-sm font-semibold">{notice}</p>}
       {error && <p role="alert" className="text-sm font-semibold text-[var(--text-primary)]">{error}</p>}
     </section>
   );

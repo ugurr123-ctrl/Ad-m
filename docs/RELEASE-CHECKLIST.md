@@ -33,3 +33,8 @@ Saklama süreleri, yedek hedefleri, gerçek sunucu sağlayıcısı, kişisel ver
 Native privacy manifest hazırlanırken sosyal özelliğin etkin olduğu üretim hedefi temel alınmıştır: görünen ad, kullanıcı ID/hesap tanımlayıcısı, uygulama içi arkadaşlık grafiği, açık onaylı fitness adım toplamı ve yaklaşık konum; uygulama işlevi için, reklam takibi yok. Gerçek imzalı arşivde Xcode privacy report üzerinden gerekli-neden API ve bütün SDK manifestlerini ayrıca doğrulayın. Sunucuda IP ve kullanıcı adı güvenlik sınırları için kısa ömürlü bellek/hash kayıtlarında kullanılır; ters vekil erişim günlüklerini ve nihai beyanı dağıtımdan önce inceleyin.
 
 Apple teknik referans: https://developer.apple.com/documentation/bundleresources/describing-data-use-in-privacy-manifests
+
+## Hikâye paylaşımı
+- [ ] Kamera, galeri seçimi, izin reddi ve paylaşım iptali fiziksel iPhone'da test edildi.
+- [ ] 9:16 PNG'de ölçümler doğru, eksikler boş; GPS koordinatı/EXIF ve HealthKit ölçümleri sosyal ihraca dahil değil. Rota ve konum bilgileri paylaşım görseline eklenmez.
+- [ ] Instagram Hikâye'ye kaydedilen görsel fiziksel iPhone'da doğru boyut/kırpılmayla açılıyor. Uygulama doğrudan paylaşım veya otomatik yayın yapmaz.

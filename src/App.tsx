@@ -57,10 +57,18 @@ const AppShell: React.FC = () => {
   },[friendToken,closeFriends]);
   const friendsDialog = friendsOpen ? <FriendsDialog key={friendToken ?? 'friends'} token={friendToken} onClose={closeFriends} onInvite={token=>setFriendToken(token)}/> : null;
 
+  // Lock only the underlying page while an overlay is open. The overlay keeps
+  // its own scroll surface, and the original scroll position is preserved.
+  const overlayOpen = quickMenuOpen || activeAction !== null || settingsOpen || shareOpen || friendsOpen;
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-step-overlay',overlayOpen);
+    return () => document.documentElement.removeAttribute('data-step-overlay');
+  }, [overlayOpen]);
   const unreadCount = state.messages.filter((m) => m.unread).length;
 
   const handleNavigateTab = (tab: MainTab, subTab?: 'insights' | 'awards') => {
     if (subTab) setInsightsInitialSub(subTab);
+    if (tab !== activeTab) window.scrollTo({top:0,left:0,behavior:'instant'});
     setActiveTab(tab);
   };
 
@@ -91,7 +99,7 @@ const AppShell: React.FC = () => {
   ];
 
   return (
-    <div className="step-app-shell min-h-screen bg-transparent text-[var(--text-primary)] flex relative">
+    <div className="step-app-shell min-h-dvh bg-transparent text-[var(--text-primary)] flex relative">
       <AmbientBackdrop />
 
       {/* Desktop Left Navigation Rail */}
@@ -241,10 +249,10 @@ const AppShell: React.FC = () => {
       {/* Mobile Bottom Navigation Bar + Quick-Add + Trigger */}
       <nav
         aria-label="Alt gezinme"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
+        className="step-bottom-nav lg:hidden fixed bottom-0 left-0 right-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none"
       >
         <div className="max-w-md mx-auto flex items-center gap-2.5 pointer-events-auto">
-          <div className="flex-1 h-16 rounded-2xl bg-[var(--bg-surface)]/92 backdrop-blur-md border border-[var(--border-hairline)] shadow-lg grid grid-cols-4 items-center px-1">
+          <div className="flex-1 min-w-0 h-16 rounded-2xl bg-[var(--bg-surface)]/92 backdrop-blur-md border border-[var(--border-hairline)] shadow-lg grid grid-cols-4 items-center px-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -267,7 +275,7 @@ const AppShell: React.FC = () => {
                       </span>
                     ) : null}
                   </span>
-                  <span className="text-[10px] font-semibold tracking-tight whitespace-nowrap">
+                  <span className="max-w-full truncate px-0.5 text-[10px] font-semibold tracking-tight whitespace-nowrap">
                     {item.label}
                   </span>
                 </button>
