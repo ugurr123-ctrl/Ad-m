@@ -54,6 +54,20 @@ public class StepStampStorePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    // A free trial is advertised only for an actual configured seven-day free
+    // introductory offer AND this Apple customer's current eligibility.
+    @available(iOS 15.0, *)
+    private func eligibleSevenDayTrial(_ product: Product) async -> Bool {
+        guard let subscription = product.subscription,
+              let offer = subscription.introductoryOffer,
+              offer.paymentMode == .freeTrial,
+              offer.price == 0, offer.periodCount == 1 else { return false }
+        let sevenDays = (offer.period.unit == .day && offer.period.value == 7) ||
+                        (offer.period.unit == .week && offer.period.value == 1)
+        guard sevenDays else { return false }
+        return await subscription.isEligibleForIntroOffer
+    }
+
     // StoreKit's currentEntitlements includes subscribed and grace-period transactions.
     // Do not infer entitlement from a purchase click, a cached flag, or a product lookup.
     @available(iOS 15.0, *)
@@ -69,10 +83,13 @@ public class StepStampStorePlugin: CAPPlugin, CAPBridgedPlugin {
         }
         do {
             let products = try await Product.products(for: Array(planPeriods.keys))
-            let rows: [[String: Any]] = products.compactMap { product in
-                guard let period = configuredPeriod(product) else { return nil }
-                return ["id": product.id, "displayName": product.displayName,
-                        "displayPrice": product.displayPrice, "period": period]
+            var rows: [[String: Any]] = []
+            for product in products {
+                guard let period = configuredPeriod(product) else { continue }
+                var row: [String: Any] = ["id": product.id, "displayName": product.displayName,
+                                          "displayPrice": product.displayPrice, "period": period]
+                if await eligibleSevenDayTrial(product) { row["trialDays"] = 7 }
+                rows.append(row)
             }
             return ["status": "ready", "entitled": active, "products": rows]
         } catch {
@@ -101,6 +118,13 @@ public class StepStampStorePlugin: CAPPlugin, CAPBridgedPlugin {
                 guard let product = try await Product.products(for: [id]).first,
                       configuredPeriod(product) != nil else {
                     call.resolve(["outcome": "unavailable"]); return
+                }
+                // Do not silently switch an advertised trial into a paid purchase
+                // if offer/eligibility changed since the card was shown.
+                if call.getBool("expectTrial") == true {
+                    guard await eligibleSevenDayTrial(product) else {
+                        call.resolve(["outcome": "unavailable"]); return
+                    }
                 }
                 switch try await product.purchase() {
                 case .success(let verification):

@@ -11,6 +11,7 @@ export interface PremiumProduct {
   period: 'month' | 'year';
   displayName: string;
   displayPrice: string;
+  trialDays?: 7;
 }
 export type PremiumStatus = 'loading' | 'ready' | 'unavailable' | 'error';
 export type PremiumOutcome = 'success' | 'pending' | 'cancelled' | 'unverified' | 'unavailable' | 'error' | 'busy';
@@ -21,7 +22,7 @@ export interface PremiumSnapshot {
 }
 export interface PremiumBridge {
   snapshot(): Promise<unknown>;
-  purchase(options: { productId: PremiumProductId }): Promise<unknown>;
+  purchase(options: { productId: PremiumProductId; expectTrial?: true }): Promise<unknown>;
   restore(): Promise<unknown>;
   addListener(eventName: 'storeChanged', handler: () => void): Promise<PluginListenerHandle>;
 }
@@ -41,7 +42,8 @@ export function cleanPremiumSnapshot(value: unknown): PremiumSnapshot {
     if (typeof product.displayName !== 'string' || !product.displayName.trim() ||
         typeof product.displayPrice !== 'string' || !product.displayPrice.trim()) continue;
     products.set(id, { id, period: product.period,
-      displayName: product.displayName.trim(), displayPrice: product.displayPrice.trim() });
+      displayName: product.displayName.trim(), displayPrice: product.displayPrice.trim(),
+      ...(product.trialDays === 7 ? {trialDays: 7 as const} : {}) });
   }
   return {
     status: value.status as PremiumStatus,
@@ -61,10 +63,10 @@ export function createPremiumClient(bridge: PremiumBridge, supported: () => bool
       if (!supported()) return empty('unavailable');
       try { return cleanPremiumSnapshot(await bridge.snapshot()); } catch { return empty('error'); }
     },
-    async purchase(productId: PremiumProductId): Promise<PremiumOutcome> {
+    async purchase(productId: PremiumProductId, expectTrial = false): Promise<PremiumOutcome> {
       if (!supported()) return 'unavailable';
       if (!Object.values(PREMIUM_IDS).includes(productId)) return 'error';
-      try { return cleanOutcome(await bridge.purchase({ productId })); } catch { return 'error'; }
+      try { return cleanOutcome(await bridge.purchase({ productId, ...(expectTrial ? {expectTrial: true as const} : {}) })); } catch { return 'error'; }
     },
     async restore(): Promise<PremiumOutcome> {
       if (!supported()) return 'unavailable';
@@ -80,7 +82,7 @@ export interface StepPremium extends PremiumSnapshot {
   action: 'purchase' | 'restore' | null;
   message: 'purchased' | 'restored' | 'noActive' | 'pending' | 'cancelled' | 'unverified' | 'unavailable' | 'error' | 'busy' | null;
   refresh: () => Promise<PremiumSnapshot>;
-  purchase: (id: PremiumProductId) => Promise<void>;
+  purchase: (id: PremiumProductId, expectTrial?: boolean) => Promise<void>;
   restore: () => Promise<void>;
 }
 export function useStepPremium(): StepPremium {
@@ -113,13 +115,13 @@ export function useStepPremium(): StepPremium {
       void handle?.remove();
     };
   }, [refresh]);
-  const perform = useCallback(async (kind: 'purchase' | 'restore', id?: PremiumProductId) => {
+  const perform = useCallback(async (kind: 'purchase' | 'restore', id?: PremiumProductId, expectTrial = false) => {
     if (running.current) return;
     running.current = true;
     setAction(kind); setMessage(null);
     try {
       const outcome = kind === 'restore' ? await client.restore() :
-        id ? await client.purchase(id) : 'error';
+        id ? await client.purchase(id, expectTrial) : 'error';
       const updated = await refresh();
       if (outcome !== 'success') setMessage(outcome);
       else if (updated.entitled) setMessage(kind === 'restore' ? 'restored' : 'purchased');
@@ -127,7 +129,7 @@ export function useStepPremium(): StepPremium {
     } catch { setMessage('error'); }
     finally { running.current = false; setAction(null); }
   }, [refresh]);
-  const purchase = useCallback(async (id: PremiumProductId) => { await perform('purchase', id); }, [perform]);
+  const purchase = useCallback(async (id: PremiumProductId, expectTrial = false) => { await perform('purchase', id, expectTrial); }, [perform]);
   const restore = useCallback(async () => { await perform('restore'); }, [perform]);
   return {...data, action, message, refresh, purchase, restore};
 }

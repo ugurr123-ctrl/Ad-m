@@ -41,7 +41,9 @@ Apple teknik referans: https://developer.apple.com/documentation/bundleresources
 
 ## Native özellikler ve son dağıtım kapıları
 - [x] StoreKit 2 ürün kimlikleri, doğrulanmış abonelik hakları, satın alma/geri yükleme, gerçek mağaza fiyatı ve bekleyen/iptal edilen işlem durumları kaynak kodunda hazır. Premium yalnız doğrulanmış hakla açılır.
-- [ ] App Store Connect'te `com.ugurbilgin.stepstamp.pro.monthly` ve `com.ugurbilgin.stepstamp.pro.yearly` ürünleri, fiyatlar ve abonelik açıklamaları yapılandırılıp doğrulanır; fiziksel iPhone sandbox satın alma, iptal, süre sonu ve geri yükleme testi yapılır.
+- [x] App Store Connect'te aylık ve yıllık ürün kimlikleri, ABD baz fiyatları $2.99/$19.99, Apple yerel fiyat matrisi, 174 bölge ve iki ürün için 7 günlük ücretsiz giriş teklifi yapılandırıldı. Taslaklar henüz incelemeye gönderilmedi.
+- [x] Tanıtım sonrası Premium ekranı, ücret bilgileri, yalnızca StoreKit doğruladığı uygun 7 günlük deneme, abonelik geri yükleme ve ücretsiz devam seçeneği kaynak kodunda hazır.
+- [ ] Ürünlerin aynı hizmet seviyesinde olduğu doğrulanır; gerçek satın alma, deneme bitişi, iptal, süre sonu ve geri yükleme fiziksel iPhone sandbox ortamında test edilir. Ürün ekran görüntüleri ve diğer inceleme bilgileri tamamlandıktan sonra uygulamayla birlikte gönderilir.
 - [x] Kullanıcının iznine bağlı, ayrı ayrı düzenlenebilir sabah/akşam yerel iOS bildirimleri ve test bildirimi kaynak kodunda hazır. Arkadaşlar için sunucu push bildirimi sunulmuyor.
 - [ ] Uygulama arka planda/kapalı iken yerel bildirim teslimi fiziksel iPhone'da doğrulanır.
 - [x] WidgetKit küçük/orta ana ekran widget'ı, App Group ve ayrı extension hedefi kaynak kodunda hazır. Açık izinle yalnız cihaz hareket sensörünün gün içi adım verisi kullanılır; HealthKit/konum/arkadaş verisi gruba yazılmaz. Widget anlık veri garantisi vermez.

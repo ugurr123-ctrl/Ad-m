@@ -6,9 +6,12 @@ import type { LanguageCode } from '../types';
 import { BrandMark } from './AmbientBackdrop';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { ProfileNumberSelect } from './ProfileNumberSelect';
+import { StepPremiumPanel } from './StepPremiumPanel';
+import { premiumText } from './premiumCopy';
 import './onboarding.css';
 
-const TOTAL = 5;
+const INTRO_TOTAL = 5;
+const TOTAL = 6;
 const goals = [
  {id:'Adımlarımı takip et', icon:Footprints}, {id:'Daha çok yürü',icon:Trophy},
  {id:'Koşuya hazırlan',icon:Activity}, {id:'Kilo ver',icon:Scale},
@@ -27,7 +30,7 @@ const copy: Record<LanguageCode, string[]> = {
 };
 
 export function OnboardingFlow({onOpenFriends}: {onOpenFriends:()=>void}) {
-  const { state, t, lang, formatNum, setOnboardingStep, completeOnboarding, updateProfile, updateSettings, deviceSteps, connectHealth, healthStatus }=useApp();
+  const { state, t, lang, formatNum, setOnboardingStep, completeOnboarding, updateProfile, updateSettings, deviceSteps, connectHealth, healthStatus, premium }=useApp();
   const step=Math.min(TOTAL, Math.max(1,state.onboardingStep));
   const {profile}=state;
   const c=copy[lang] ?? copy.en;
@@ -37,8 +40,17 @@ export function OnboardingFlow({onOpenFriends}: {onOpenFriends:()=>void}) {
   const [motionAttempted,setMotionAttempted]=useState(false);
   const busy=healthStatus==='loading';
   const next=()=>setOnboardingStep(Math.min(TOTAL,step+1));
+  const [privacyOpen,setPrivacyOpen]=useState(false);
+  const isPaywall=step===TOTAL;
+  const paidCopy=(key:Parameters<typeof premiumText>[1])=>premiumText(lang,key);
   useEffect(()=>{window.scrollTo(0,0)},[step]);
-  const finish=()=>completeOnboarding(profile.isPro,profile.proPlan);
+  const finish=()=>completeOnboarding(false,'free'); // Native entitlement, not profile flags, authorizes Premium.
+  // Restored/verified subscribers never have to dismiss or buy again.
+  useEffect(()=>{ if (isPaywall && premium.entitled) finish(); },[isPaywall,premium.entitled]);
+  const advance=()=>{
+    if (isPaywall || (step===INTRO_TOTAL && premium.entitled)) finish();
+    else next();
+  };
   const [customGoal,setCustomGoal]=useState(![3000,5000,8000,10000].includes(profile.dailyStepGoal));
   return <div className="ob-shell">
       <header className="ob-header">
@@ -98,16 +110,26 @@ export function OnboardingFlow({onOpenFriends}: {onOpenFriends:()=>void}) {
             <div className="ob-goal-options">{goals.map(({id,icon:Icon})=><button type="button" key={id} aria-pressed={profile.primaryGoal===id} onClick={()=>updateProfile({primaryGoal:id})}><Icon size={17}/><span>{translatePrimaryGoal(lang,id)}</span>{profile.primaryGoal===id&&<Check size={17}/>}</button>)}</div>
           </div>
         </section>}
-        {step===5 && <section className="ob-section ob-summary">
+        {step===INTRO_TOTAL && <section className="ob-section ob-summary">
           <div className="ob-icon ob-big"><Check size={48}/></div>
           <div className="ob-heading"><h1>{c[13]}</h1><p>{c[14]}</p></div>
           <div className="ob-panel ob-summary-card"><Target size={24}/><div><small>{t('ob.s8DailyGoal')}</small><strong>{formatNum(profile.dailyStepGoal)} {t('nav.stepUnit')}</strong></div></div>
           <div className="ob-panel ob-summary-card"><Footprints size={24}/><div><small>{t('ob.primaryFocus')}</small><strong>{translatePrimaryGoal(lang,profile.primaryGoal)}</strong></div></div>
           <button className="ob-secondary" onClick={onOpenFriends} type="button"><Users size={18}/>{t('qa.inviteFriend')}</button>
         </section>}
+        {isPaywall && !premium.entitled && <section className="ob-section ob-premium" aria-label="StepStamp Premium">
+          <div className="ob-heading">
+            <h1>{premium.products.some(product=>product.trialDays===7) ? paidCopy('trialTitle') : paidCopy('opening')}</h1>
+          </div>
+          <StepPremiumPanel premium={premium} lang={lang} onPrivacy={()=>setPrivacyOpen(v=>!v)}/>
+          {privacyOpen && <div className="ob-panel" role="region" aria-label={paidCopy('privacy')}>
+            <strong>{paidCopy('privacy')}</strong>
+            <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'Apple Sağlık ölçümleri yalnızca izninle cihazda okunur; sunucuya, yedek dosyasına ve sosyal paylaşımlara aktarılmaz. Arkadaşlık için hesap ve davet verileri sunucuda tutulur. Yalnızca onayladığın arkadaşlara ayrıca seçtiğin adım toplamı veya yaklaşık konum gönderilir; bunları kaldırabilir ve hesabını silebilirsin. Kamera ve antrenman fotoğrafları cihazda işlenir. Etkinleştirilen widget sadece izinli iPhone hareket sensörü günlük toplamını cihazda paylaşır. Destek e-postası yalnızca sen göndermeyi seçersen iletilir.':'Apple Health measurements are read only with permission on your device; they are not sent to the server, backups, or social posts. The optional friends service stores account and invitation data. Steps or approximate location are shared separately only when you confirm for an accepted friend; you can revoke sharing or delete your account. Camera and workout photos are processed on your device. The opt-in widget shares only an authorized iPhone motion-sensor daily total on your device. Support email is sent only if you choose to send it.'}</p>
+          </div>}
+        </section>}
       </main>
       <footer className="ob-footer">
-        <button type="button" className="ob-primary" disabled={busy||motionBusy} onClick={step===TOTAL?finish:next}><span>{step===1?c[21]:step===TOTAL?c[15]:t('nav.continue')}</span><ArrowRight size={20}/></button>
+        <button type="button" className="ob-primary" disabled={busy||motionBusy||premium.action!==null} onClick={advance}><span>{isPaywall?(premium.entitled?c[15]:paidCopy('continueFree')):step===1?c[21]:step===INTRO_TOTAL&&premium.entitled?c[15]:t('nav.continue')}</span><ArrowRight size={20}/></button>
       </footer>
     </div>;
 }

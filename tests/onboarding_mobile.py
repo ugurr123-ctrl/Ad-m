@@ -11,9 +11,9 @@ with sync_playwright() as p:
   errs=[]
   page.on("pageerror",lambda e:errs.append(str(e)))
   page.goto(os.getenv("STEPSTAMP_TEST_URL","http://127.0.0.1:31881"),wait_until='networkidle')
-  for step in range(1,6):
+  for step in range(1,7):
    page.locator('.ob-heading h1').wait_for()
-   assert page.locator('.ob-progress').inner_text()==f"{step}/5"
+   assert page.locator('.ob-progress').inner_text()==f"{step}/6"
    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (w,h,step)
    assert page.locator('.ob-footer button').is_visible(), (w,h,step)
    if step==2:
@@ -28,6 +28,9 @@ with sync_playwright() as p:
     page.get_by_role('button',name='8.000').click()
    if step==5:
     assert '8.000' in page.locator('.ob-summary-card').first.inner_text()
+   if step==6:
+    assert page.get_by_role('button',name='Ücretsiz devam et').is_visible()
+    assert page.get_by_text('7 gün ücretsiz',exact=False).count()==0
    page.locator('.ob-footer button').click()
   assert not errs,errs
   assert page.locator('.step-app-shell').count()==1

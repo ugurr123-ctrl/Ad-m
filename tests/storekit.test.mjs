@@ -117,3 +117,39 @@ test('Premium panel displays localized actual price and duration, restore and le
  assert.ok(active.includes('App Store ile doğrulandı'));
  assert.ok(!active.includes('₺'));
 });
+test('trial days are accepted only as exactly seven numeric days from the native bridge',()=>{
+ for(const trialDays of [undefined,null,1,3,8,30,'7',true]){
+   assert.equal(cleanPremiumSnapshot({status:'ready',entitled:false,products:[{...month,trialDays}]}).products[0].trialDays,undefined);
+ }
+ assert.equal(cleanPremiumSnapshot({status:'ready',entitled:false,products:[{...month,trialDays:7}]}).products[0].trialDays,7);
+});
+test('trial click forwards explicit trial expectation; no expectation for regular plan',async()=>{
+ const {calls,returned}=mock();
+ const c=createPremiumClient(returned,()=>true);
+ await c.purchase(PREMIUM_IDS.month,true);
+ await c.purchase(PREMIUM_IDS.year,false);
+ assert.deepEqual(calls,[['purchase',{productId:PREMIUM_IDS.month,expectTrial:true}],['purchase',{productId:PREMIUM_IDS.year}]]);
+});
+test('iOS validates actual free offer period and eligibility before advertising or accepting trial purchase',()=>{
+ const swift=readFileSync(new URL('../ios/App/App/StepStampStorePlugin.swift',import.meta.url),'utf8');
+ for(const pattern of [/subscription\.introductoryOffer/,/offer\.paymentMode == \.freeTrial/,/offer\.price == 0/,/offer\.periodCount == 1/,/offer\.period\.unit == \.day && offer\.period\.value == 7/,/offer\.period\.unit == \.week && offer\.period\.value == 1/,/await subscription\.isEligibleForIntroOffer/,/if await eligibleSevenDayTrial\(product\)/,/call\.getBool\("expectTrial"\) == true[\s\S]*guard await eligibleSevenDayTrial\(product\)/]) assert.match(swift,pattern);
+});
+test('all eight supported languages disclose trial only for eligible plans, regular price and interval',async()=>{
+ const {default:React}=await import('react');
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const {StepPremiumPanel}=await import('../src/components/StepPremiumPanel.tsx');
+ const {premiumText,regularRenewal}=await import('../src/components/premiumCopy.ts');
+ const stub={action:null,message:null,refresh:async()=>{},purchase:async()=>{},restore:async()=>{}};
+ for(const lang of ['tr','en','de','fr','es','it','ru','ar']){
+   const render=(products)=>renderToStaticMarkup(React.createElement(StepPremiumPanel,{premium:{...stub,status:'ready',entitled:false,products},lang,onPrivacy:()=>{}}));
+   const eligible=render([{...month,trialDays:7},year]);
+   const regular=render([month,year]);
+   assert.ok(eligible.includes(premiumText(lang,'trial')),lang);
+   assert.ok(eligible.includes(premiumText(lang,'then')),lang);
+   assert.ok(eligible.includes(month.displayPrice)&&eligible.includes(year.displayPrice),lang);
+   assert.ok(eligible.includes(premiumText(lang,'month'))&&eligible.includes(premiumText(lang,'year')),lang);
+   assert.ok(!regular.includes(premiumText(lang,'trial')),lang);
+   assert.ok(!regular.includes(premiumText(lang,'trialTitle')),lang);
+   assert.ok(regular.replaceAll('&gt;', '>').replaceAll('&#x27;', "'").includes(regularRenewal(lang)),lang);
+ }
+});
