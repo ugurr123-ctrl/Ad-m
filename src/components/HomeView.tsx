@@ -369,7 +369,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <span className="hidden sm:flex flex-col items-start text-start leading-tight">
               <span className="text-sm font-semibold">{profile.name}</span>
               <span className="text-[11px] text-[var(--text-muted)]">
-                {profile.isPro ? t('nav.proMember') : t('nav.standardPlan')}
+                {t('nav.standardPlan')}
               </span>
             </span>
           </button>

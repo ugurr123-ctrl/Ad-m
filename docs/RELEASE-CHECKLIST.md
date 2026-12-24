@@ -38,3 +38,9 @@ Apple teknik referans: https://developer.apple.com/documentation/bundleresources
 - [ ] Kamera, galeri seçimi, izin reddi ve paylaşım iptali fiziksel iPhone'da test edildi.
 - [ ] 9:16 PNG'de ölçümler doğru, eksikler boş; GPS koordinatı/EXIF ve HealthKit ölçümleri sosyal ihraca dahil değil. Rota ve konum bilgileri paylaşım görseline eklenmez.
 - [ ] Instagram Hikâye'ye kaydedilen görsel fiziksel iPhone'da doğru boyut/kırpılmayla açılıyor. Uygulama doğrudan paylaşım veya otomatik yayın yapmaz.
+
+## Son kod denetiminde açık olan ilave özellikler
+- [ ] Pro aboneliği ve geri yükleme için StoreKit 2 ürünleri, doğrulama ve sunucu/iPhone testleri. Önizleme artık sahte satın alma durumunu etkinleştirmez.
+- [ ] Gerçek iOS bildirimleri (sistem izni, yerel zamanlamalar, uygulama kapalı testi) ve varsa sunucu push bildirimleri. Web toast'ı bildirim sayılmaz.
+- [ ] Gerçek WidgetKit ana ekran widget'ı, alternatif uygulama ikonu, mağaza değerlendirmesi ve destek gönderim kanalı. Şu an önizlemeler, bilgilendirmeler veya yerel taslak; dışarıya gönderim veya satın alma yapılmaz.
+- [x] Günlük, haftalık ve aylık adım hedefi ilerlemesi görüntülemek için izinli ve ölçülmüş günler kullanılır; gerçek sıfır ile eksik veri ayrılır. HealthKit ölçümleri kalıcı AppState veya arkadaş API'sine yazılmaz.

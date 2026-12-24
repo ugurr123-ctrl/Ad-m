@@ -127,46 +127,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
     e.target.value = '';
   };
 
-  const handleTestNotification = async () => {
-    const body = `${formatNum(state.todaySteps)} ${t('nav.stepUnit')} / ${formatNum(
-      profile.dailyStepGoal
-    )} ${t('nav.goalLower')}`;
-    if (typeof window !== 'undefined' && 'Notification' in window) {
-      try {
-        let perm = Notification.permission;
-        if (perm === 'default') {
-          perm = await Notification.requestPermission();
-        }
-        if (perm === 'granted') {
-          new Notification('StepStamp', { body });
-          showToast(body);
-          return;
-        }
-      } catch {
-        // Fallback below for sandboxed iframe environments
-      }
-    }
-    showToast(body);
-  };
-
   const handleShareApp = async () => {
-    const shareText = `StepStamp · ${formatNum(state.todaySteps)} ${t('nav.stepUnit')}`;
-    const shareUrl = window.location.href;
+    const shareText = 'StepStamp';
     if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({ title: 'StepStamp', text: shareText, url: shareUrl });
-        showToast(t('share.copied'));
-        return;
-      } catch {
-        // Fallback to clipboard
-      }
+      try { await navigator.share({title:'StepStamp',text:shareText}); return; } catch(e) { if(e instanceof DOMException && e.name==='AbortError')return; }
     }
-    try {
-      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
-      showToast(t('share.copied'));
-    } catch {
-      showToast(t('share.copyReady'));
-    }
+    try { await navigator.clipboard.writeText(shareText); showToast(t('share.copied')); }
+    catch { showToast(lang==='tr'?'Paylaşım açılamadı.':'Sharing unavailable.'); }
   };
 
   const todayKm = formatNum(state.todaySteps * 0.00075, 2);
@@ -322,7 +289,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                   <div>
                     <p className="font-display font-bold text-base">{profile.name}</p>
                     <p className="text-xs text-[var(--text-muted)]">
-                      {profile.isPro ? t('nav.proMember') : t('nav.standardPlan')}
+                      {t('nav.standardPlan')}
                     </p>
                   </div>
                 </div>
@@ -349,38 +316,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           )}
 
           {subPanel === 'pro' && (
-            <div className="surface-card rounded-2xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="font-display text-lg font-bold">
-                    {profile.isPro ? t('set.youArePro') : 'StepStamp Pro'}
-                  </h3>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {profile.isPro
-                      ? profile.proPlan === 'yearly'
-                        ? `${t('ob.s9Plan12')} · ${t('ob.active')}`
-                        : `${t('ob.s9Plan1')} · ${t('ob.active')}`
-                      : t('set.tryPro7')}
-                  </p>
-                </div>
-                <span className="px-3 py-1 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
-                  {profile.isPro ? t('ob.active') : 'Free'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  updateProfile({
-                    isPro: !profile.isPro,
-                    proPlan: profile.isPro ? 'free' : 'yearly',
-                  });
-                  showToast(profile.isPro ? t('set.cancelSub') : t('set.youArePro'));
-                }}
-                className="w-full min-h-[46px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {profile.isPro ? t('set.cancelSub') : t('set.upgradePro')}
-              </button>
+            <div className="surface-card rounded-2xl p-5 space-y-3">
+              <h3 className="font-display text-lg font-bold">StepStamp Pro</h3>
+              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'Abonelik satın alma ve geri yükleme henüz etkin değil. Şu anda uygulama ücretsiz kullanılabilir; ödeme alınmaz.':'Subscriptions and restore purchases are not enabled yet. The app is currently free; no payment is taken.'}</p>
             </div>
           )}
 
@@ -451,60 +389,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           )}
 
           {subPanel === 'notifications' && (
-            <div className="space-y-4">
-              <div className="surface-card rounded-2xl divide-y divide-[var(--border-hairline)]">
-                {(
-                  [
-                    { key: 'morningReminder', label: `${t('ob.s6Morning')} (09:00)` },
-                    { key: 'eveningCheck', label: `${t('ob.s6Evening')} (19:00)` },
-                    { key: 'streakAlert', label: t('ob.s6Streak') },
-                    { key: 'friendActivity', label: t('soc.activityFeed') },
-                  ] as const
-                ).map((item) => {
-                  const checked = settings.notifications[item.key];
-                  return (
-                    <div key={item.key} className="p-4 flex items-center justify-between gap-3">
-                      <span className="text-sm font-medium">{item.label}</span>
-                      <button
-                        type="button"
-                        role="switch"
-                        dir="ltr"
-                        aria-checked={checked}
-                        onClick={() =>
-                          updateSettings({
-                            notifications: { ...settings.notifications, [item.key]: !checked },
-                          })
-                        }
-                        className={`relative w-12 h-7 rounded-full transition-colors shrink-0 ${
-                          checked ? '' : 'bg-[var(--border-strong)]'
-                        }`}
-                        style={checked ? { backgroundColor: 'var(--accent)' } : undefined}
-                      >
-                        <span
-                          className={`block w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${
-                            checked ? 'translate-x-6' : 'translate-x-1'
-                          }`}
-                        />
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={handleTestNotification}
-                className="w-full min-h-[46px] rounded-xl text-sm font-semibold flex items-center justify-center gap-2"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                <Bell className="w-4 h-4" />
-                <span>{t('set.testNotification')}</span>
-              </button>
+            <div className="surface-card rounded-2xl p-5 space-y-3">
+              <h3 className="font-display font-bold">{t('set.notifications')}</h3>
+              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'iPhone arka plan bildirimleri henüz etkin değil. Hatırlatıcılar bu sürümde gönderilmez.':'Background iPhone notifications are not enabled yet. Reminders are not delivered in this version.'}</p>
             </div>
           )}
 
           {subPanel === 'widgets' && (
             <div className="space-y-4">
-              <p className="text-sm text-[var(--text-secondary)]">{t('set.widgets')}:</p>
+              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'Bu kart yalnızca önizlemedir. iPhone ana ekran widget’ı henüz kullanıma açık değil.':'Preview only. An iPhone Home Screen widget is not available yet.'}</p>
               <div className="surface-card rounded-3xl p-5 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold" style={{ color: 'var(--accent)' }}>
@@ -641,14 +534,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
 
               <form
                 className="surface-card rounded-2xl p-4 space-y-3"
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   if (!supportMessage.trim()) return;
-                  setSupportMessage('');
-                  showToast(t('set.sendMessage'));
+                  try { await navigator.clipboard.writeText(supportMessage); showToast(lang==='tr'?'Taslak kopyalandı. Gönderilmedi.':'Draft copied. Not sent.'); } catch { showToast(lang==='tr'?'Kopyalanamadı; metni seçip kopyalayabilirsin.':'Copy failed; you can select and copy the text.'); }
                 }}
               >
-                <p className="text-sm font-bold">{t('set.supportFormTitle')}</p>
+                <p className="text-sm font-bold">{lang==='tr'?'Destek mesajı taslağı':'Support message draft'}</p><p className="text-xs text-[var(--text-muted)]">{lang==='tr'?'Mesaj gönderilmez; taslağı kopyalayabilirsin.':'No message is sent; you can copy your draft.'}</p>
                 <textarea
                   rows={3}
                   value={supportMessage}
@@ -662,7 +554,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                   style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
                 >
                   <Send className="w-4 h-4" />
-                  <span>{t('set.sendMessage')}</span>
+                  <span>{lang==='tr'?'Taslağı kopyala':'Copy draft'}</span>
                 </button>
               </form>
             </div>
@@ -734,39 +626,9 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           )}
 
           {subPanel === 'rate' && (
-            <div className="surface-card rounded-2xl p-6 text-center space-y-4">
-              <h3 className="font-display font-bold text-lg">{t('set.rateApp')}</h3>
-              <p className="text-sm text-[var(--text-secondary)]">{t('set.ratePrompt')}</p>
-              <div className="flex items-center justify-center gap-2">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setRating(n)}
-                    className="p-1.5"
-                    aria-label={`${n}`}
-                  >
-                    <Star
-                      className={`w-7 h-7 ${
-                        n <= rating
-                          ? 'text-amber-500 fill-amber-500'
-                          : 'text-[var(--border-strong)]'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  showToast(`${rating} ★ · ${t('set.thanksPro')}`);
-                  setSubPanel(null);
-                }}
-                className="w-full min-h-[46px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {t('soc.send')}
-              </button>
+            <div className="surface-card rounded-2xl p-5 space-y-3">
+              <h3 className="font-display font-bold">{t('set.rateApp')}</h3>
+              <p className="text-sm text-[var(--text-secondary)]">{lang==='tr'?'App Store değerlendirmesi henüz kullanıma açık değil.':'App Store ratings are not available yet.'}</p>
             </div>
           )}
 
@@ -776,7 +638,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                 {subPanel === 'privacy' ? t('ob.s9Privacy') : t('ob.s9Terms')}
               </h3>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                {subPanel === 'privacy' ? t('ob.legalPrivacyText') : t('ob.legalTermsText')}
+                {subPanel==='privacy' ? (lang==='tr'?'Apple Sağlık ölçümleri yalnızca izninle cihazda okunur; sunucuya, yedek dosyasına ve sosyal paylaşımlara aktarılmaz. Arkadaşlık için hesap ve davet verileri sunucuda tutulur. Yalnızca onayladığın arkadaşlara ayrıca seçtiğin adım toplamı veya yaklaşık konum gönderilir; bunları kaldırabilir ve hesabını silebilirsin. Kamera ve antrenman fotoğrafları cihazda işlenir.':'Apple Health measurements are read only with permission on your device; they are not sent to the server, backups, or social posts. The optional friends service stores account and invitation data. Steps or approximate location are shared separately only when you confirm for an accepted friend; you can revoke sharing or delete your account. Camera and workout photos are processed on your device.') : (lang==='tr'?'StepStamp şu anda ücretsizdir. Abonelik ve ücretsiz deneme henüz etkin değildir; ödeme alınmaz.':'StepStamp is currently free. Subscriptions and free trials are not enabled; no payment is taken.')}
               </p>
             </div>
           )}
@@ -819,10 +681,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                     </span>
                     <div>
                       <p className="text-sm font-bold">
-                        {profile.isPro ? t('set.youArePro') : t('set.goPro')}
+                        StepStamp Pro
                       </p>
                       <p className="text-xs text-[var(--text-muted)]">
-                        {profile.isPro ? t('set.thanksPro') : t('set.tryPro7')}
+                        {lang==='tr'?'Henüz kullanıma açık değil':'Not available yet'}
                       </p>
                     </div>
                   </div>
@@ -902,18 +764,19 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                       type="button"
                       role="switch"
                       dir="ltr"
-                      aria-checked={settings.lightAppIcon}
-                      onClick={() => updateSettings({ lightAppIcon: !settings.lightAppIcon })}
+                      aria-checked={false}
+                      disabled
+                      title={lang==='tr'?'iPhone simge değiştirme henüz etkin değil':'iPhone icon changing is not enabled yet'}
                       className={`relative w-12 h-7 rounded-full transition-colors shrink-0 ${
-                        settings.lightAppIcon ? '' : 'bg-[var(--border-strong)]'
+                        'bg-[var(--border-strong)] opacity-50'
                       }`}
                       style={
-                        settings.lightAppIcon ? { backgroundColor: 'var(--accent)' } : undefined
+                        undefined
                       }
                     >
                       <span
                         className={`block w-5 h-5 bg-white rounded-full shadow-sm transition-transform ${
-                          settings.lightAppIcon ? 'translate-x-6' : 'translate-x-1'
+                          'translate-x-1'
                         }`}
                       />
                     </button>

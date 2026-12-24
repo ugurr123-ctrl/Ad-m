@@ -204,7 +204,7 @@ const AppShell: React.FC = () => {
               <div className="min-w-0">
                 <p className="text-xs font-bold truncate">{state.profile.name}</p>
                 <p className="text-[11px] text-[var(--text-muted)]">
-                  {state.profile.isPro ? t('nav.proMember') : t('nav.settings')}
+                  {t('nav.settings')}
                 </p>
               </div>
             </div>

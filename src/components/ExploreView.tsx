@@ -7,6 +7,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { measuredChallengeProgress } from '../native/challengeProgress';
 import { useApp } from '../store/AppContext';
 import { translateChallengeLabel, translateChallengeTitle } from '../i18n';
 import { QuickActionType } from '../types';
@@ -21,16 +22,17 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
   onOpenAction,
 }) => {
   const {
-    state,
+    state, health, deviceSteps, locale,
     lang,
     t,
     formatNum,
     toggleChallengeStart,
-    toggleWeeklyChallengeDay,
     updateChallengeTarget,
     showToast,
   } = useApp();
 
+  const deviceRows=deviceSteps.enabled&&deviceSteps.status==='authorized'&&!deviceSteps.refreshing?deviceSteps.readings:[];
+  const noData=lang==='tr'?'Veri yok':'No data';
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
 
@@ -123,10 +125,8 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredChallenges.map((challenge) => {
-            const pct = Math.min(
-              100,
-              Math.round((challenge.currentProgress / Math.max(1, challenge.target)) * 100)
-            );
+            const measured=measuredChallengeProgress(challenge,health,deviceRows,new Date(),state.settings.weekStartsMonday);
+            const pct=measured.pct;
             const marks =
               challenge.type === 'monthly'
                 ? [0, 0.25, 0.5, 0.75, 1].map((m) =>
@@ -184,50 +184,15 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                   <h3 className="font-display text-lg font-bold leading-snug">{localTitle}</h3>
 
                   {/* Visual Progress Indicator */}
-                  {challenge.type === 'weekly' && challenge.daysCompleted ? (
+                  {measured.perDay ? (
                     <div className="space-y-2 pt-1">
                       <div className="grid grid-cols-7 gap-2">
-                        {weekLetters.map((letter, idx) => {
-                          const done = challenge.daysCompleted?.[idx];
-                          return (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => {
-                                toggleWeeklyChallengeDay(challenge.id, idx);
-                                showToast(done ? t('exp.dayUnchecked') : t('exp.dayCompleted'));
-                              }}
-                              className="flex flex-col items-center gap-1.5 group"
-                            >
-                              <span className="text-[11px] font-medium text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
-                                {letter}
-                              </span>
-                              <div
-                                className={`w-full h-8 rounded-lg flex items-center justify-center border transition-all ${
-                                  done
-                                    ? 'border-transparent'
-                                    : 'surface-subtle border-[var(--border-hairline)] group-hover:border-[var(--accent)]'
-                                }`}
-                                style={
-                                  done
-                                    ? {
-                                        backgroundColor: 'var(--accent)',
-                                        color: 'var(--accent-contrast)',
-                                      }
-                                    : undefined
-                                }
-                              >
-                                {done && <Check className="w-3.5 h-3.5" />}
-                              </div>
-                            </button>
-                          );
-                        })}
+                        {measured.dates.map((day,idx)=><div key={day} className="flex flex-col items-center gap-1.5">
+                          <span className="text-[11px] text-[var(--text-muted)]">{new Date(day+'T12:00:00').toLocaleDateString(locale,{weekday:'short'})}</span>
+                          <div title={measured.readings[idx] ? formatNum(measured.readings[idx]!.steps)+' '+t('nav.stepUnit') : noData} className="w-full h-8 rounded-lg border border-[var(--border-hairline)] grid place-items-center text-xs font-bold" style={measured.checks[idx]===true?{backgroundColor:'var(--accent)',color:'var(--accent-contrast)'}:undefined}>{measured.checks[idx]===true?<Check className="w-3.5 h-3.5"/>:measured.checks[idx]===null?'—':'·'}</div>
+                        </div>)}
                       </div>
-                      <p className="text-[11px] text-[var(--text-muted)] font-mono-num">
-                        {t('exp.daysDone', {
-                          done: challenge.daysCompleted.filter(Boolean).length,
-                        })}
-                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">{measured.progress===null?noData:measured.progress+'/7 '+(lang==='tr'?'gün tamamlandı':'days completed')} · {measured.known}/7 {lang==='tr'?'gün ölçüldü':'days measured'}</p>
                     </div>
                   ) : (
                     <div className="space-y-2 pt-1">
@@ -242,14 +207,14 @@ export const ExploreView: React.FC<ExploreViewProps> = ({
                         <div
                           className="h-full rounded-full transition-all duration-300"
                           style={{
-                            width: `${Math.max(4, pct)}%`,
+                            width: String(pct??0)+'%',
                             backgroundColor: 'var(--accent)',
                           }}
                         />
                       </div>
                       <p className="text-xs text-[var(--text-muted)] font-mono-num">
-                        {formatNum(challenge.currentProgress)} / {formatNum(challenge.target)}{' '}
-                        {t('nav.stepUnit')} ({pct}%)
+                        {measured.progress===null?noData:formatNum(measured.progress)+' / '+formatNum(challenge.target)+' '+t('nav.stepUnit')+' ('+pct+'%)'}
+                        <span className="block">{measured.known}/{measured.dates.length} {lang==='tr'?'gün ölçüldü':'days measured'}</span>
                       </p>
                     </div>
                   )}
