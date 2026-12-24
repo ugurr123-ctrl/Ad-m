@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   Camera,
-  Bluetooth,
   ClipboardCheck,
   Heart,
   MapPin,
@@ -19,10 +18,8 @@ import {
   Utensils,
   X,
 } from 'lucide-react';
-import { computeBmi, useApp } from '../store/AppContext';
+import { useApp } from '../store/AppContext';
 import {
-  translateHrContext,
-  translateSleepQuality,
   translateWorkoutType,
 } from '../i18n';
 import { QuickActionType, type WorkoutEntry } from '../types';
@@ -134,13 +131,6 @@ interface ActionModalProps {
   onClose: () => void;
 }
 
-const MEAL_PRESETS = [
-  { title: 'Breakfast / Kahvaltı', kcal: 380 },
-  { title: 'Espresso / Kahve', kcal: 15 },
-  { title: 'Salad Bowl', kcal: 420 },
-  { title: 'Dinner / Akşam', kcal: 610 },
-];
-
 function formatTimer(sec: number): string {
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -155,37 +145,19 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     t,
     formatNum,
     updateProfile,
-    syncFromHealthApp,
+    health, healthStatus, connectHealth, refreshHealth,
     addWorkout,
     removeWorkout,
     addCalorieEntry,
     removeCalorieEntry,
-    addHeartRateEntry,
-    removeHeartRateEntry,
-    addSleepEntry,
-    removeSleepEntry,
     activateWeightPlan,
     createChallenge,
     showToast,
   } = useApp();
 
-  const getBmiCategory = (bmi: number): string => {
-    if (bmi < 18.5) return t('qa.bmiUnder');
-    if (bmi < 25) return t('qa.bmiNormal');
-    if (bmi < 30) return t('qa.bmiOver');
-    return t('qa.bmiHigh');
-  };
-
-  const getHrZone = (val: number): string => {
-    if (val < 60) return t('qa.hrAthletic');
-    if (val <= 95) return t('qa.hrNormal');
-    if (val <= 130) return t('qa.hrLight');
-    return t('qa.hrCardio');
-  };
-
   // Calories
-  const [mealTitle, setMealTitle] = useState('Lunch');
-  const [mealKcal, setMealKcal] = useState(520);
+  const [mealTitle, setMealTitle] = useState('');
+  const [mealKcal, setMealKcal] = useState(0);
 
   // Workout
   const [workoutMode, setWorkoutMode] = useState<'live' | 'manual'>('live');
@@ -212,27 +184,19 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
   workoutOpen.current = action === 'workout';
   const tr = lang === 'tr';
   const l = (turkish:string, english:string) => tr ? turkish : english;
-
-  // Sleep
-  const [sleepHours, setSleepHours] = useState(7.5);
-  const [sleepQuality, setSleepQuality] = useState<'Mükemmel' | 'İyi' | 'Orta'>('İyi');
-  const [bedtime, setBedtime] = useState('23:30');
-  const [wakeTime, setWakeTime] = useState('07:00');
-
-  // Heart rate
-  const [bpm, setBpm] = useState(state.heartRates[0]?.bpm ?? 72);
-  const [hrContext, setHrContext] = useState<'Dinlenme' | 'Yürüyüş' | 'Antrenman'>('Dinlenme');
-  const tapTimesRef = useRef<number[]>([]);
-  const [tapCount, setTapCount] = useState(0);
-  const [btConnecting, setBtConnecting] = useState(false);
-  const [btDeviceName, setBtDeviceName] = useState<string | null>(null);
-  const btDeviceRef = useRef<{ gatt?: { connected?: boolean; disconnect?: () => void } } | null>(
-    null
+  const todayHealth = health?.days.find(d => d.day === localDate(new Date()));
+  const noData = l('Veri yok','No data');
+  const metric = (value: number | null | undefined, unit: string, decimals = 0) =>
+    value == null || !Number.isFinite(value) ? noData : formatNum(value, decimals) + ' ' + unit;
+  const healthHeader = (
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2 text-xs font-semibold"><Heart size={15} className="text-rose-500"/> Apple {l('Sağlık','Health')}</div>
+      <button disabled={healthStatus==='loading'} type="button" onClick={() => void (healthStatus==='ready' ? refreshHealth() : connectHealth())} className="min-h-[44px] px-3 rounded-xl surface-card text-xs font-bold flex items-center gap-1 disabled:opacity-50"><RefreshCw size={14}/>{healthStatus==='loading' ? l('Okunuyor…','Reading…') : healthStatus==='ready' ? l('Yenile','Refresh') : l('Bağlan','Connect')}</button>
+    </div>
   );
+  const healthNote = <p role="status" className="text-xs text-[var(--text-muted)]">{healthStatus==='error' ? l('Okuma başarısız. Tekrar dene.','Read failed. Try again.') : healthStatus==='unavailable' ? l('Apple Sağlık bu cihazda kullanılamıyor.','Apple Health is unavailable on this device.') : l('Veri yoksa ölçüm kaydı veya okuma izni olmayabilir.','Missing measurements may mean no records or no read permission.')}</p>;
+  const measurement = (label:string,value:string) => <div className="flex items-center justify-between gap-3 p-3 rounded-xl surface-card"><span className="text-sm text-[var(--text-secondary)]">{label}</span><strong className="font-mono-num text-sm text-end">{value}</strong></div>;
 
-  // Weight
-  const [weightKg, setWeightKg] = useState(state.profile.weightKg);
-  const [heightCm, setHeightCm] = useState(state.profile.heightCm);
 
   // Weight Plan
   const [targetWeight, setTargetWeight] = useState(Math.max(55, state.profile.weightKg - 6));
@@ -254,8 +218,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
       setLiveRunning(false);
     }
     if (!action) return;
-    setWeightKg(state.profile.weightKg);
-    setHeightCm(state.profile.heightCm);
     setGoalSteps(state.profile.dailyStepGoal);
     setTargetWeight(
       state.weightPlan.active
@@ -264,8 +226,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     );
     setWeeklyPace(state.weightPlan.weeklyPaceKg);
     setChallengeTitle('');
-    tapTimesRef.current = [];
-    setTapCount(0);
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -323,125 +283,6 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
     setLiveRunning(x.running);
   };
 
-  const syncSleepDuration = (nextBed: string, nextWake: string) => {
-    const [bh, bm] = nextBed.split(':').map(Number);
-    const [wh, wm] = nextWake.split(':').map(Number);
-    if (Number.isNaN(bh) || Number.isNaN(wh)) return;
-    let diffMin = wh * 60 + wm - (bh * 60 + bm);
-    if (diffMin <= 0) diffMin += 24 * 60;
-    const hrs = Math.round((diffMin / 60) * 2) / 2;
-    setSleepHours(Math.min(12, Math.max(3, hrs)));
-  };
-
-  const handlePulseTap = () => {
-    const now = performance.now();
-    const recent = tapTimesRef.current.filter((x) => now - x < 4000);
-    recent.push(now);
-    tapTimesRef.current = recent.slice(-6);
-    setTapCount(tapTimesRef.current.length);
-    if (navigator.vibrate) {
-      navigator.vibrate(15);
-    }
-    if (tapTimesRef.current.length >= 2) {
-      const diffs: number[] = [];
-      for (let i = 1; i < tapTimesRef.current.length; i++) {
-        diffs.push(tapTimesRef.current[i] - tapTimesRef.current[i - 1]);
-      }
-      const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length;
-      const computed = Math.min(185, Math.max(45, Math.round(60000 / avgMs)));
-      setBpm(computed);
-    }
-  };
-
-  useEffect(() => {
-    if (action !== 'heartRate' && btDeviceRef.current?.gatt?.connected) {
-      btDeviceRef.current.gatt.disconnect?.();
-      btDeviceRef.current = null;
-      setBtDeviceName(null);
-    }
-    return () => {
-      if (btDeviceRef.current?.gatt?.connected) {
-        btDeviceRef.current.gatt.disconnect?.();
-        btDeviceRef.current = null;
-      }
-    };
-  }, [action]);
-
-  const handleConnectBluetoothHr = async () => {
-    const nav = navigator as Navigator & {
-      bluetooth?: {
-        requestDevice: (opts: { filters: { services: string[] }[] }) => Promise<{
-          name?: string;
-          gatt?: {
-            connected?: boolean;
-            connect: () => Promise<{
-              getPrimaryService: (service: string) => Promise<{
-                getCharacteristic: (char: string) => Promise<{
-                  startNotifications: () => Promise<void>;
-                  addEventListener: (
-                    type: string,
-                    listener: (ev: { target?: { value?: DataView } }) => void
-                  ) => void;
-                }>;
-              }>;
-            }>;
-            disconnect?: () => void;
-          };
-        }>;
-      };
-    };
-
-    if (!nav.bluetooth) {
-      showToast(`${t('qa.btSensor')} — ${t('qa.pullHealthShort')}`);
-      return;
-    }
-
-    setBtConnecting(true);
-    try {
-      const device = await nav.bluetooth.requestDevice({
-        filters: [{ services: ['heart_rate'] }],
-      });
-      btDeviceRef.current = device;
-      const server = await device.gatt?.connect();
-      if (!server) throw new Error('GATT');
-      const service = await server.getPrimaryService('heart_rate');
-      const characteristic = await service.getCharacteristic('heart_rate_measurement');
-      let savedFirst = false;
-
-      characteristic.addEventListener('characteristicvaluechanged', (ev) => {
-        const value = ev.target?.value;
-        if (!value) return;
-        const flags = value.getUint8(0);
-        const is16Bit = (flags & 0x01) !== 0;
-        const reading = is16Bit ? value.getUint16(1, true) : value.getUint8(1);
-        if (reading >= 35 && reading <= 220) {
-          setBpm(reading);
-          if (!savedFirst) {
-            savedFirst = true;
-            addHeartRateEntry({
-              bpm: reading,
-              context: hrContext,
-              time: new Date().toLocaleTimeString(locale, {
-                hour: '2-digit',
-                minute: '2-digit',
-              }),
-              source: 'bluetooth',
-            });
-          }
-        }
-      });
-
-      await characteristic.startNotifications();
-      const label = device.name || t('qa.btSensor');
-      setBtDeviceName(label);
-      showToast(`${label} · ${t('set.connected')}`);
-    } catch {
-      showToast(t('nav.cancel'));
-    } finally {
-      setBtConnecting(false);
-    }
-  };
-
   if (!action) return null;
 
   const titleMap: Record<Exclude<QuickActionType, null>, string> = {
@@ -488,7 +329,8 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
       onClick={onClose}
     >
       <div
-        className="surface-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 space-y-5 max-h-[90dvh] overflow-y-auto"
+        role="dialog" aria-modal="true" aria-label={titleMap[action]}
+        className="surface-card rounded-t-3xl sm:rounded-3xl max-w-md w-full p-4 sm:p-6 space-y-5 max-h-[calc(100dvh-env(safe-area-inset-top)-12px)] pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -504,113 +346,41 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
           </button>
         </div>
 
-        {/* 1. Calories */}
+        {/* Calories from Apple Health; local food logs remain explicitly manual. */}
         {action === 'calories' && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              {MEAL_PRESETS.map((p) => (
-                <button
-                  key={p.title}
-                  type="button"
-                  onClick={() => {
-                    setMealTitle(p.title);
-                    setMealKcal(p.kcal);
-                  }}
-                  className="p-2.5 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--accent)] text-start transition-colors"
-                >
-                  <p className="text-xs font-semibold truncate">{p.title}</p>
-                  <p className="text-[11px] font-mono-num text-[var(--text-muted)]">{p.kcal} kcal</p>
-                </button>
-              ))}
+            <div className="rounded-2xl surface-subtle p-4 space-y-3">
+              {healthHeader}
+              {measurement(l('Bugünkü aktif enerji','Active energy today'),metric(todayHealth?.activeCalories,'kcal'))}
+              {measurement(l('Bugünkü beslenme enerjisi','Dietary energy today'),metric(todayHealth?.dietaryCalories,'kcal'))}
+              {healthNote}
             </div>
-
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addCalorieEntry({
-                  title: mealTitle.trim() || t('qa.mealName'),
-                  kcal: mealKcal,
-                  time: new Date().toLocaleTimeString(locale, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }),
-                });
-              }}
-            >
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                  {t('qa.mealName')}
-                </label>
-                <input
-                  type="text"
-                  value={mealTitle}
-                  onChange={(e) => setMealTitle(e.target.value)}
-                  className="w-full min-h-[46px] px-3.5 rounded-xl surface-subtle border border-[var(--border-hairline)] text-sm"
-                />
-              </div>
-              <div className="space-y-2">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-[var(--text-secondary)]">{t('qa.calorieAmount')}</span>
-                  <span className="font-mono-num">{formatNum(mealKcal)} kcal</span>
-                </div>
-                <input
-                  type="range"
-                  min={15}
-                  max={1500}
-                  step={5}
-                  value={mealKcal}
-                  onChange={(e) => setMealKcal(Number(e.target.value))}
-                  className="w-full accent-[var(--accent)]"
-                />
-                <p className="text-xs text-[var(--text-muted)]">
-                  {t('qa.stepsToBurn', { steps: formatNum(Math.round(mealKcal / 0.045)) })}
-                </p>
-              </div>
-              <button
-                type="submit"
-                className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {t('qa.addCalorieBtn')}
-              </button>
-            </form>
-
-            {state.calories.length > 0 && (
-              <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
-                <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  {t('qa.todaysMeals', {
-                    kcal: formatNum(state.calories.reduce((a, b) => a + b.kcal, 0)),
-                  })}
-                </p>
-                {state.calories.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex items-center justify-between gap-2 text-xs py-1.5 px-3 rounded-xl surface-subtle"
-                  >
-                    <span className="font-medium truncate">
-                      {entry.title} · <span className="text-[var(--text-muted)]">{entry.time}</span>
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono-num font-bold">{formatNum(entry.kcal)} kcal</span>
-                      <button
-                        type="button"
-                        onClick={() => removeCalorieEntry(entry.id)}
-                        className="p-1 text-[var(--text-muted)] hover:text-rose-500"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+            <details className="rounded-2xl surface-subtle p-4">
+              <summary className="cursor-pointer text-sm font-semibold">{l('Elle yemek kaydı ekle','Add a manual meal log')}</summary>
+              <form className="space-y-3 mt-4" onSubmit={e=>{e.preventDefault();if(!mealTitle.trim() || !Number.isFinite(mealKcal) || mealKcal<=0)return;addCalorieEntry({title:mealTitle.trim(),kcal:mealKcal,time:new Date().toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})});setMealTitle('');setMealKcal(0);}}>
+                <label className="block text-xs font-semibold">{t('qa.mealName')}<input required value={mealTitle} onChange={e=>setMealTitle(e.target.value)} className="mt-1 w-full p-3 rounded-xl surface-card text-base" /></label>
+                <label className="block text-xs font-semibold">{t('qa.calorieAmount')} (kcal)<input required type="number" inputMode="decimal" min={1} max={10000} value={mealKcal || ''} onChange={e=>setMealKcal(Number(e.target.value))} className="mt-1 w-full p-3 rounded-xl surface-card text-base" /></label>
+                <button type="submit" className="w-full min-h-[48px] rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] font-semibold">{t('qa.addCalorieBtn')}</button>
+              </form>
+            </details>
+            {state.calories.length > 0 && <div className="space-y-2"><h4 className="text-xs font-semibold">{l('Elle girilen kayıtlar (Sağlık verisi değil)','Manual records (not Apple Health data)')}</h4>{state.calories.map(entry=><div key={entry.id} className="flex gap-2 items-center rounded-xl surface-subtle p-3 text-sm"><span className="flex-1">{entry.title} · {entry.time}</span><b>{formatNum(entry.kcal)} kcal</b><button type="button" onClick={()=>removeCalorieEntry(entry.id)} aria-label={l('Sil','Delete')}><Trash2 size={16}/></button></div>)}</div>}
           </div>
         )}
 
         {/* 2. Workout */}
         {action === 'workout' && (
           <div className="space-y-4">
+            <div className="rounded-2xl surface-subtle p-4 space-y-3">
+              {healthHeader}
+              <h4 className="text-sm font-bold">{l('Sağlık antrenman geçmişi','Health workout history')}</h4>
+              {!health?.workouts.length ? <p className="text-sm text-[var(--text-muted)]">{noData}</p> : health.workouts.slice(0,10).map(w=>(
+               <div key={w.id} className="rounded-xl surface-card p-3 text-xs space-y-1">
+                  <div className="flex items-center justify-between gap-2"><strong>{w.type === 'walking' ? l('Yürüyüş','Walking') : w.type === 'running' ? l('Koşu','Running') : w.type === 'cycling' ? l('Bisiklet','Cycling') : w.type === 'hiking' ? l('Doğa yürüyüşü','Hiking') : l('Diğer','Other')}</strong><span>{new Date(w.start).toLocaleDateString(locale)}</span></div>
+                  <p>{metric(w.durationSec/60,l('dk','min'),1)} · {metric(w.distanceM==null ? null : w.distanceM/unitM,unit,2)} · {metric(w.calories,'kcal')}</p>
+                </div>))}
+              {healthNote}
+            </div>
+            <h4 className="text-sm font-bold">{l('StepStamp antrenmanı başlat','Start a StepStamp workout')}</h4>
             <div className="grid grid-cols-2 p-1 rounded-xl surface-subtle gap-1">
               <button
                 type="button"
@@ -822,359 +592,37 @@ export const ActionModal: React.FC<ActionModalProps> = ({ action, onClose }) => 
           </div>
         )}
 
-        {/* 3. Sleep */}
+        {/* Sleep, heart rate and body measurements are read-only Health results. */}
         {action === 'sleep' && (
-          <div className="space-y-4">
-            <button
-              type="button"
-              onClick={() => syncFromHealthApp({ enableCorePermissions: true })}
-              className="w-full min-h-[44px] rounded-xl px-3.5 border border-[var(--border-hairline)] surface-subtle hover:border-[var(--accent)] flex items-center justify-between gap-2 text-xs font-semibold transition-colors"
-            >
-              <span className="flex items-center gap-2 text-[var(--text-primary)]">
-                <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span>{t('qa.pullSleepBtn')}</span>
-              </span>
-              <span className="text-[11px] text-[var(--text-muted)]">
-                {state.healthSync.lastSyncedAt === 'Şimdi'
-                  ? t('nav.now')
-                  : state.healthSync.lastSyncedAt}
-              </span>
-            </button>
-
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addSleepEntry({
-                  hours: sleepHours,
-                  quality: sleepQuality,
-                  bedtime,
-                  wakeTime,
-                  dateLabel: `5 ${t('home.decShort')} 2026`,
-                  source: 'manual',
-                });
-              }}
-            >
-              <div className="text-center py-1">
-                <span className="font-mono-num text-4xl font-bold">{formatNum(sleepHours, 1)}</span>
-                <span className="text-sm text-[var(--text-secondary)] ms-1.5">
-                  {t('nav.hours')}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={3}
-                max={12}
-                step={0.5}
-                value={sleepHours}
-                onChange={(e) => setSleepHours(Number(e.target.value))}
-                className="w-full accent-[var(--accent)]"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-xs text-[var(--text-muted)]">{t('qa.bedtime')}</label>
-                  <input
-                    type="time"
-                    value={bedtime}
-                    onChange={(e) => {
-                      setBedtime(e.target.value);
-                      syncSleepDuration(e.target.value, wakeTime);
-                    }}
-                    className="w-full min-h-[44px] px-3 rounded-xl surface-subtle border border-[var(--border-hairline)] text-sm font-mono-num"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="text-xs text-[var(--text-muted)]">{t('qa.wakeTime')}</label>
-                  <input
-                    type="time"
-                    value={wakeTime}
-                    onChange={(e) => {
-                      setWakeTime(e.target.value);
-                      syncSleepDuration(bedtime, e.target.value);
-                    }}
-                    className="w-full min-h-[44px] px-3 rounded-xl surface-subtle border border-[var(--border-hairline)] text-sm font-mono-num"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {(['Mükemmel', 'İyi', 'Orta'] as const).map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setSleepQuality(q)}
-                    className={`min-h-[42px] rounded-xl text-xs font-semibold border ${
-                      sleepQuality === q
-                        ? 'border-transparent'
-                        : 'surface-subtle border-[var(--border-hairline)]'
-                    }`}
-                    style={
-                      sleepQuality === q
-                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }
-                        : undefined
-                    }
-                  >
-                    {translateSleepQuality(lang, q)}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="submit"
-                className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {t('qa.saveSleep')}
-              </button>
-            </form>
-
-            {state.sleepLogs.length > 0 && (
-              <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
-                <p className="text-xs font-semibold text-[var(--text-muted)]">
-                  {t('qa.recentSleep')}
-                </p>
-                {state.sleepLogs.slice(0, 4).map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center justify-between gap-2 text-xs py-1.5 px-3 rounded-xl surface-subtle"
-                  >
-                    <span className="truncate">
-                      {s.bedtime} – {s.wakeTime} · {translateSleepQuality(lang, s.quality)}
-                      <span className="text-[var(--text-muted)]">
-                        {' '}
-                        · {s.source === 'health' ? t('qa.sourceHealth') : t('qa.sourceManual')}
-                      </span>
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono-num font-bold">
-                        {formatNum(s.hours, 1)} {t('nav.hourShort')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeSleepEntry(s.id)}
-                        className="p-1 text-[var(--text-muted)] hover:text-rose-500"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="rounded-2xl surface-subtle p-4 space-y-3">
+            {healthHeader}
+            {measurement(l('Bugünkü uyku','Sleep today'), metric(todayHealth?.sleepHours,l('saat','hours'),1))}
+            {measurement(l('Uyku başlangıcı','Sleep start'),todayHealth?.sleepStart ? new Date(todayHealth.sleepStart).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}) : noData)}
+            {measurement(l('Uyanma','Wake time'),todayHealth?.sleepEnd ? new Date(todayHealth.sleepEnd).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'}) : noData)}
+            {healthNote}
           </div>
         )}
-
-        {/* 4. Heart Rate */}
         {action === 'heartRate' && (
-          <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => syncFromHealthApp({ enableCorePermissions: true })}
-                className="min-h-[42px] px-3 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--accent)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <RefreshCw className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--accent)' }} />
-                <span>{t('qa.pullHealthShort')}</span>
-              </button>
-              <button
-                type="button"
-                disabled={btConnecting}
-                onClick={handleConnectBluetoothHr}
-                className="min-h-[42px] px-3 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--accent)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
-              >
-                <Bluetooth className="w-3.5 h-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
-                <span className="truncate">
-                  {btConnecting ? t('qa.connecting') : btDeviceName ? btDeviceName : t('qa.btSensor')}
-                </span>
-              </button>
-            </div>
-
-            <form
-              className="space-y-4"
-              onSubmit={(e) => {
-                e.preventDefault();
-                addHeartRateEntry({
-                  bpm,
-                  context: hrContext,
-                  time: new Date().toLocaleTimeString(locale, {
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  }),
-                  source: btDeviceName ? 'bluetooth' : 'manual',
-                });
-              }}
-            >
-              <div className="text-center py-1 space-y-1">
-                <div>
-                  <span className="font-mono-num text-4xl font-bold text-rose-600 dark:text-rose-400">
-                    {bpm}
-                  </span>
-                  <span className="text-sm text-[var(--text-secondary)] ms-1.5">bpm</span>
-                </div>
-                <p className="text-xs text-[var(--text-muted)]">{getHrZone(bpm)}</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handlePulseTap}
-                className="w-full min-h-[54px] rounded-2xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/15 active:scale-[0.98] transition-all flex items-center justify-center gap-2.5 text-sm font-semibold text-rose-700 dark:text-rose-300"
-              >
-                <Heart className="w-4 h-4 fill-current" />
-                <span>
-                  {tapCount < 2
-                    ? t('qa.tapPulse')
-                    : t('qa.measuringPulse', { count: tapCount, bpm })}
-                </span>
-              </button>
-
-              <input
-                type="range"
-                min={45}
-                max={185}
-                value={bpm}
-                onChange={(e) => setBpm(Number(e.target.value))}
-                className="w-full accent-rose-600"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                {(['Dinlenme', 'Yürüyüş', 'Antrenman'] as const).map((ctx) => (
-                  <button
-                    key={ctx}
-                    type="button"
-                    onClick={() => setHrContext(ctx)}
-                    className={`min-h-[42px] rounded-xl text-xs font-semibold border ${
-                      hrContext === ctx
-                        ? 'border-transparent'
-                        : 'surface-subtle border-[var(--border-hairline)]'
-                    }`}
-                    style={
-                      hrContext === ctx
-                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }
-                        : undefined
-                    }
-                  >
-                    {translateHrContext(lang, ctx)}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="submit"
-                className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {t('qa.saveHr')}
-              </button>
-            </form>
-
-            {state.heartRates.length > 0 && (
-              <div className="border-t border-[var(--border-hairline)] pt-3 space-y-2">
-                <p className="text-xs font-semibold text-[var(--text-muted)]">{t('qa.recentHr')}</p>
-                {state.heartRates.slice(0, 4).map((h) => (
-                  <div
-                    key={h.id}
-                    className="flex items-center justify-between gap-2 text-xs py-1.5 px-3 rounded-xl surface-subtle"
-                  >
-                    <span className="truncate">
-                      {translateHrContext(lang, h.context)} ·{' '}
-                      <span className="text-[var(--text-muted)]">{h.time}</span>
-                      <span className="text-[var(--text-muted)]">
-                        {' '}
-                        ·{' '}
-                        {h.source === 'health'
-                          ? t('qa.sourceHealth')
-                          : h.source === 'bluetooth'
-                          ? 'Bluetooth'
-                          : t('qa.sourceManual')}
-                      </span>
-                    </span>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-mono-num font-bold text-rose-600 dark:text-rose-400">
-                        {h.bpm} bpm
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => removeHeartRateEntry(h.id)}
-                        className="p-1 text-[var(--text-muted)] hover:text-rose-500"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="rounded-2xl surface-subtle p-4 space-y-3">
+            {healthHeader}
+            {measurement(l('Bugünkü ortalama','Average today'),metric(todayHealth?.avgBpm,'bpm'))}
+            {measurement(l('Dinlenme nabzı','Resting heart rate'),metric(todayHealth?.restingBpm,'bpm'))}
+            {measurement(l('En düşük','Minimum'),metric(todayHealth?.minBpm,'bpm'))}
+            {measurement(l('En yüksek','Maximum'),metric(todayHealth?.maxBpm,'bpm'))}
+            {healthNote}
           </div>
         )}
-
-        {/* 5. Weight */}
         {action === 'weight' && (
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateProfile({ weightKg, heightCm });
-              showToast(
-                `${t('home.weight')}: ${weightKg} kg (${t('nav.bmi')} ${formatNum(
-                  computeBmi(weightKg, heightCm),
-                  1
-                )})`
-              );
-              onClose();
-            }}
-          >
-            <div className="p-4 rounded-2xl surface-subtle flex items-center justify-between">
-              <div>
-                <p className="text-xs text-[var(--text-muted)]">{t('qa.currentBmi')}</p>
-                <p className="font-mono-num text-2xl font-bold">
-                  {formatNum(computeBmi(weightKg, heightCm), 1)}
-                </p>
-                <p className="text-xs font-medium text-[var(--text-secondary)]">
-                  {getBmiCategory(computeBmi(weightKg, heightCm))}
-                </p>
-              </div>
-              <div className="text-end">
-                <p className="text-xs text-[var(--text-muted)]">{t('qa.measurements')}</p>
-                <p className="font-mono-num text-sm font-semibold">
-                  {weightKg} kg · {heightCm} cm
-                </p>
-              </div>
+          <div className="space-y-4">
+            <div className="rounded-2xl surface-subtle p-4 space-y-3">
+              {healthHeader}
+              {measurement(l('Son kilo ölçümü','Latest weight'),metric(health?.latestWeightKg,'kg',1))}
+              {health?.latestWeightAt ? <p className="text-xs text-[var(--text-muted)]">{new Date(health.latestWeightAt).toLocaleString(locale)}</p> : null}
+              {measurement(l('Son boy ölçümü','Latest height'),metric(health?.heightCm,'cm',1))}
+              {healthNote}
             </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-semibold">
-                <span>{t('home.weight')} (kg)</span>
-                <span className="font-mono-num">{weightKg} kg</span>
-              </div>
-              <input
-                type="range"
-                min={40}
-                max={160}
-                value={weightKg}
-                onChange={(e) => setWeightKg(Number(e.target.value))}
-                className="w-full accent-[var(--accent)]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-semibold">
-                <span>{t('ob.height')} (cm)</span>
-                <span className="font-mono-num">{heightCm} cm</span>
-              </div>
-              <input
-                type="range"
-                min={135}
-                max={215}
-                value={heightCm}
-                onChange={(e) => setHeightCm(Number(e.target.value))}
-                className="w-full accent-[var(--accent)]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              className="w-full min-h-[48px] rounded-xl text-sm font-semibold"
-              style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-            >
-              {t('qa.saveMeasurements')}
-            </button>
-          </form>
+            <p className="text-xs text-[var(--text-muted)]">{l('Kendi hesaplamaların için profil ölçülerini ayarlardan değiştirebilirsin. Profil değerleri Sağlık ölçümü değildir.','You can edit your profile measurements in Settings for your own calculations. Profile values are not Health measurements.')}</p>
+          </div>
         )}
 
         {/* 6. Weight Loss Plan */}

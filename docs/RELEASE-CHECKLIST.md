@@ -10,6 +10,7 @@ Bu belge dağıtım kaydı veya hazır ürün beyanı değildir.
 - [ ] Native iPhone uygulaması aynı doğrulanmış HTTPS origin'e güvenli oturum köprüsü ile bağlanıyor. Yapılandırılmadığında arkadaşlık kapalı kalır; geniş CORS veya HTTP istisnası kullanma.
 - [ ] İki fiziksel iPhone'da kayıt/giriş, davet, kabul, hesap silme, ayrı adım/konum izinleri, süre dolumu, kapatma ve yeniden açma doğrulanmış.
 - [ ] Gerçek iPhone adım okuma; izin verilmemesi/geri alınması, gece yarısı, arka plandan dönüş, yetersiz veri veya sensör yokluğu. Gösterilen adımın kaynağı belli; ölçülemeyen yerde örnek veri yok.
+- [ ] Apple Developer App ID HealthKit capability, yeniden oluşturulmuş dağıtım profili ve imzalı IPA entitlement doğrulandı; gerçek iPhone’da izin ekranı, kısmi izin, erişim iptali, hiç veri bulunmaması ve Apple Watch kaynakları test edildi.
 - [ ] GPS yalnız kullanıcı başlattığında; izin reddi temiz işlenir, ölçüm yoksa değer uydurulmaz.
 - [ ] Kamera/galeri, koşu kartı kaydetme ve sistem paylaşım ekranı gerçek iPhone'da doğrulanmış; kartta istemsiz konum EXIF bilgisi yok.
 - [ ] Üçüncü taraf referans görselleri yayın paketine girmez, yazı tipleri yerel ve OFL lisansları paketlenir.
@@ -19,12 +20,12 @@ Bu belge dağıtım kaydı veya hazır ürün beyanı değildir.
 
 ## Gizlilik beyanına temel olacak teknik envanter
 
-- Kullanıcının cihaz adımı, sağlık dosyası ve antrenman verileri yerel özelliklerden gelir; sosyal sunucuya otomatik senkronizasyon gönderilmez.
+- Kullanıcının cihaz adımı, Apple HealthKit ölçümleri ve antrenman verileri yerel özelliklerden gelir; sosyal sunucuya otomatik senkronizasyon gönderilmez.
 - Arkadaşlık isteğe bağlı hesap, davet ve kabul gerektirir. Hesap kimlikleri, görünen ad, güvenli parola türevi ve oturum bilgileri sunucuda tutulur.
-- Onaylı bir arkadaşa sadece kullanıcı başlatınca günlük toplam adım veya yaklaşık konum ayrı ayrı gönderilir. Tam GPS izi, sağlık dosyası ve fotoğraf sosyal özellik kapsamında paylaşılmaz.
+- Onaylı bir arkadaşa sadece kullanıcı başlatınca günlük toplam adım veya yaklaşık konum ayrı ayrı gönderilir. Tam GPS izi, Apple HealthKit ölçümleri ve fotoğraf sosyal özellik kapsamında paylaşılmaz.
 - Adım gönderisinin süresi en fazla 24 saat, yaklaşık konumun süresi 15 dakika. Her biri ayrı kaldırılabilir; arkadaşlık kaldırılması ilgili paylaşımları kapatır. Alıcı daha önce gördüğünü kaydedebilir.
 - İsteğe bağlı harita seçimi OpenStreetMap karo servisine bağlanır; açık kapalı durumunu kontrol et. Harita isteği IP ve karo alanını karşı servise gösterebilir. Varsayılan yerel rota ağ gerektirmez.
-- Sağlık dosyası içe aktarımı/kişisel veriler ve fotoğraf kartı yerelde; kullanıcının manuel dışa aktarma veya sistem paylaşım işlemlerini açıklayın.
+- HealthKit ölçümleri sadece süreç belleğindedir; dosya içe aktarımı kaldırıldı. Profil ve fotoğraf kartı yerelde; kullanıcının manuel dışa aktarma veya sistem paylaşım işlemlerini açıklayın.
 - Lokal yazı tipleri üçüncü taraf yazı tipi ağ isteklerini kaldırır. Uygulama içine reklam/analitik SDK eklenirse güncel veri beyanı yeni sürümden önce tekrar denetlenir.
 
 Saklama süreleri, yedek hedefleri, gerçek sunucu sağlayıcısı, kişisel veri sorumlusu/destek adresi ve resmi silme süreci yayına alınacak nihai gizlilik politikasında doğrulanmalıdır. Yukarıdaki liste bir gizlilik politikası değildir.

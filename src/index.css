@@ -261,3 +261,14 @@ body::-webkit-scrollbar,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Capacitor contentInset is never. The web layout owns each safe-area inset once. */
+@media(max-width:1023px){
+  .step-app-shell > main {padding-bottom:calc(6rem + env(safe-area-inset-bottom, 0px));}
+  .step-app-shell > main > div > div > header {
+    padding-top:calc(.75rem + env(safe-area-inset-top, 0px));
+    background-color:var(--bg-surface-solid);
+  }
+  .step-app-shell > main > div > div > header:first-child {margin-top:0;}
+  .step-app-shell input:not([type=range]):not([type=checkbox]):not([type=radio]), .step-app-shell textarea, .step-app-shell select {font-size:16px;}
+}

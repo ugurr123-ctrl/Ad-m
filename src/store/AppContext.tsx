@@ -1,6 +1,7 @@
+import { healthKitSupported, readHealthKit, type HealthKitResult } from '../native/healthKit';
 import { useDeviceSteps, type DeviceSteps } from '../native/useDeviceSteps';
 import { isAppBackup } from './validateBackup';
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   formatLocalizedNumber,
   getLanguageMeta,
@@ -66,11 +67,11 @@ const INITIAL_STATE: AppState = {
   onboardingStep: 1,
   profile: {
     name: '',
-    initials: 'AR',
-    gender: 'Erkek',
-    birthYear: 1995,
-    weightKg: 88,
-    heightCm: 160,
+    initials: 'SS',
+    gender: '',
+    birthYear: 0,
+    weightKg: 0,
+    heightCm: 0,
     primaryGoal: 'Daha çok yürü',
     dailyStepGoal: 3000,
     isPro: false,
@@ -103,7 +104,7 @@ const INITIAL_STATE: AppState = {
     {
       id: 'user-self',
       name: '',
-      initials: 'AR',
+      initials: 'SS',
       stepsToday: 0,
       lastActive: 'Şimdi',
       isUser: true,
@@ -167,10 +168,10 @@ const INITIAL_STATE: AppState = {
       title: '7 gün boyunca 10.000 adım',
       target: 10000,
       targetOptions: [3000, 5000, 7500, 10000, 15000],
-      currentProgress: 1,
+      currentProgress: 0,
       unit: 'gün',
       started: false,
-      daysCompleted: [true, false, false, false, false, false, false],
+      daysCompleted: [false, false, false, false, false, false, false],
     },
     {
       id: 'daily-sprint',
@@ -201,7 +202,7 @@ const INITIAL_STATE: AppState = {
     {
       id: 'welcome-msg',
       sender: 'StepStamp Ekibi',
-      initials: 'AR',
+      initials: 'SS',
       text: 'StepStamp’e hoş geldin. İlk antrenmanını kaydetmeye hazır mısın?',
       time: '15:31',
       unread: true,
@@ -237,7 +238,7 @@ export function computeDerivedMetrics(
 ) {
   const stride = computeStrideMeters(profile.heightCm, profile.gender);
   const meters = Math.round(steps * stride);
-  const kcal = Math.round(steps * (0.04 + (profile.weightKg - 70) * 0.00062));
+  const kcal = profile.weightKg > 0 ? Math.max(0, Math.round(steps * (0.04 + (profile.weightKg - 70) * 0.00062))) : 0;
   const minutes = Math.max(steps > 0 ? 1 : 0, Math.round(steps / 124));
 
   let distanceDisplay: string;
@@ -276,13 +277,19 @@ export function formatWeight(
 
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'AR';
+  if (parts.length === 0) return 'SS';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 interface AppContextValue {
   deviceSteps: DeviceSteps;
+  health: HealthKitResult | null;
+  healthStatus: 'idle' | 'loading' | HealthKitResult['status'];
+  healthOptIn: boolean;
+  connectHealth: () => Promise<void>;
+  refreshHealth: () => Promise<void>;
+  disconnectHealth: () => void;
   state: AppState;
   lang: LanguageCode;
   locale: string;
@@ -300,7 +307,6 @@ interface AppContextValue {
   toggleAllHealthPermissions: (value: boolean) => void;
   syncFromHealthApp: (options?: { enableCorePermissions?: boolean; silent?: boolean }) => void;
   enableHealthMetricAndSync: (metricId: 'steps' | 'heart_rate' | 'sleep') => void;
-  importHealthExportFile: (rawText: string, fileName: string) => boolean;
   addSteps: (delta: number, floorsDelta?: number) => void;
   importHistoricalSteps: () => void;
   cheerFriend: (id: string) => void;
@@ -364,6 +370,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const deviceSteps = useDeviceSteps();
+
+  // A separate opt-in flag prevents old file-import settings from being mistaken
+  // for native HealthKit consent. Health measurements never enter AppState/storage.
+  const [healthOptIn, setHealthOptIn] = useState(() => {
+    try { return localStorage.getItem('stepstamp_healthkit_optin_v1') === 'yes'; } catch { return false; }
+  });
+  const [health, setHealth] = useState<HealthKitResult | null>(null);
+  const [healthStatus, setHealthStatus] = useState<AppContextValue['healthStatus']>('idle');
+  const requestGeneration = useRef(0);
+  const healthBusy = useRef(false);
+  const optedInRef = useRef(healthOptIn);
+  const disconnectHealth = useCallback(() => {
+    ++requestGeneration.current;
+    healthBusy.current = false;
+    optedInRef.current = false;
+    setHealthOptIn(false);
+    setHealth(null);
+    setHealthStatus('idle');
+    try { localStorage.removeItem('stepstamp_healthkit_optin_v1'); } catch {}
+    setState(p => ({ ...p, settings: { ...p.settings, healthSyncEnabled: false } }));
+  }, []);
+  const loadHealth = useCallback(async (request: boolean) => {
+    if (healthBusy.current || (!request && !optedInRef.current)) return;
+    if (!healthKitSupported()) { setHealth(null); setHealthStatus('unavailable'); return; }
+    healthBusy.current = true;
+    const generation = ++requestGeneration.current;
+    setHealthStatus('loading');
+    // Remove stale data before a read: revoked access must not display cached results.
+    setHealth(null);
+    try {
+      const result = await readHealthKit(request);
+      if (generation !== requestGeneration.current) return;
+      setHealthStatus(result.status);
+      if (result.status === 'ready') {
+        setHealth(result);
+        if (request) {
+          optedInRef.current = true;
+          setHealthOptIn(true);
+          try { localStorage.setItem('stepstamp_healthkit_optin_v1', 'yes'); } catch {}
+          setState(p => ({ ...p, settings: { ...p.settings, healthSyncEnabled: true } }));
+        }
+      }
+    } catch {
+      if (generation === requestGeneration.current) setHealthStatus('error');
+    } finally {
+      if (generation === requestGeneration.current) healthBusy.current = false;
+    }
+  }, []);
+  const connectHealth = useCallback(() => loadHealth(true), [loadHealth]);
+  const refreshHealth = useCallback(() => loadHealth(false), [loadHealth]);
+  useEffect(() => {
+    if (!healthOptIn) return;
+    // Refresh on initial app launch, foreground return and while visible.
+    // Never request authorization except through the user's explicit connect button.
+    if (!healthBusy.current && !health) void refreshHealth();
+    const visible = () => { if (!document.hidden) void refreshHealth(); };
+    document.addEventListener('visibilitychange', visible);
+    const timer = window.setInterval(visible, 120000);
+    return () => { document.removeEventListener('visibilitychange', visible); clearInterval(timer); };
+  }, [healthOptIn, refreshHealth]);
+
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -424,6 +491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     () => ({
       state,
       deviceSteps,
+      health, healthStatus, healthOptIn, connectHealth, refreshHealth, disconnectHealth,
       lang: activeLang,
       locale: activeLocale,
       t: (key, params) => translate(activeLang, key, params),
@@ -442,7 +510,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setOnboardingStep: (step) =>
         setState((prev) => ({ ...prev, onboardingStep: step })),
 
-      completeOnboarding: (activatePro = true, plan = 'yearly') =>
+      completeOnboarding: (activatePro = false, plan = 'free') =>
         setState((prev) => ({
           ...prev,
           onboardingCompleted: true,
@@ -499,202 +567,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           healthPermissions: prev.healthPermissions.map((item) => ({ ...item, enabled: val })),
         })),
 
-      syncFromHealthApp: (options) => {
-        if(!options?.silent)showToast(activeLang==='tr'?'Web sürümü Apple Sağlık’a doğrudan bağlanmaz. Dosya içe aktarabilir veya kayıt ekleyebilirsin.':'The web app cannot access Apple Health directly. Import a file or add a manual record.');
-      },
-
-      enableHealthMetricAndSync: () => {
-        showToast(activeLang==='tr'?'Bu sürümde Apple Sağlık erişimi yok; gerçek kayıtları dosyayla aktarabilirsin.':'Apple Health is not available in this web app; import real records from a file.');
-      },
-
-      importHealthExportFile: (rawText, fileName) => {
-        const nowTime = new Date().toLocaleTimeString(activeLocale, {
-          hour: '2-digit',
-          minute: '2-digit',
-        });
-        let parsedSteps: number | null = null;
-        const parsedBpms: number[] = [];
-        let parsedSleepHours: number | null = null;
-
-        try {
-          const trimmed = rawText.trim();
-          if (trimmed.startsWith('<')) {
-            // Real Health App XML export parser (e.g. export.xml)
-            const stepMatches = trimmed.matchAll(
-              /HKQuantityTypeIdentifierStepCount[^>]*value="([\d.]+)"/g
-            );
-            let stepSum = 0;
-            let stepCount = 0;
-            for (const m of stepMatches) {
-              const v = Math.round(Number(m[1]));
-              if (!Number.isNaN(v) && v > 0) {
-                stepSum += v;
-                stepCount++;
-              }
-              if (stepCount >= 200) break;
-            }
-            if (stepSum > 0) parsedSteps = Math.min(80000, stepSum);
-
-            const hrMatches = trimmed.matchAll(
-              /HKQuantityTypeIdentifierHeartRate[^>]*value="([\d.]+)"/g
-            );
-            for (const m of hrMatches) {
-              const v = Math.round(Number(m[1]));
-              if (!Number.isNaN(v) && v >= 35 && v <= 220) {
-                parsedBpms.push(v);
-              }
-              if (parsedBpms.length >= 24) break;
-            }
-
-            const sleepMatches = trimmed.matchAll(
-              /HKCategoryTypeIdentifierSleepAnalysis[^>]*startDate="([^"]+)"[^>]*endDate="([^"]+)"/g
-            );
-            let totalSleepMs = 0;
-            let sleepCount = 0;
-            for (const m of sleepMatches) {
-              const s = Date.parse(m[1]);
-              const e = Date.parse(m[2]);
-              if (!Number.isNaN(s) && !Number.isNaN(e) && e > s && e - s < 16 * 3600 * 1000) {
-                totalSleepMs += e - s;
-                sleepCount++;
-              }
-              if (sleepCount >= 12) break;
-            }
-            if (totalSleepMs > 0) {
-              parsedSleepHours = Math.min(
-                14,
-                Math.max(2, Math.round((totalSleepMs / 3600000) * 10) / 10)
-              );
-            }
-          } else {
-            // Health Connect / JSON export parser
-            const data = JSON.parse(trimmed) as Record<string, unknown>;
-            const rawSteps = Number(data.steps ?? data.todaySteps ?? data.stepCount);
-            if (!Number.isNaN(rawSteps) && rawSteps > 0) parsedSteps = Math.round(rawSteps);
-
-            if (Array.isArray(data.heartRates)) {
-              for (const item of data.heartRates) {
-                const v = Number(typeof item === 'number' ? item : (item as { bpm?: number })?.bpm);
-                if (!Number.isNaN(v) && v >= 35 && v <= 220) parsedBpms.push(Math.round(v));
-              }
-            } else if (data.heartRate || data.bpm) {
-              const v = Number(data.heartRate ?? data.bpm);
-              if (!Number.isNaN(v) && v >= 35 && v <= 220) parsedBpms.push(Math.round(v));
-            }
-
-            const rawSleep = Number(data.sleepHours ?? data.sleep);
-            if (!Number.isNaN(rawSleep) && rawSleep > 0 && rawSleep <= 16) {
-              parsedSleepHours = Math.round(rawSleep * 10) / 10;
-            }
-          }
-
-          if (parsedSteps === null && parsedBpms.length === 0 && parsedSleepHours === null) {
-            showToast(translateStoreToast(activeLang, 'healthFileEmpty'));
-            return false;
-          }
-
-          setState((prev) => {
-            const nextToday = parsedSteps !== null ? parsedSteps : prev.todaySteps;
-            const nextWeekly = [...prev.weeklySteps];
-            nextWeekly[nextWeekly.length - 1] = nextToday;
-            const nextThirty = [...prev.thirtyDaySteps];
-            nextThirty[nextThirty.length - 1] = nextToday;
-            const nextHourly = [...prev.hourlyToday];
-            nextHourly[nextHourly.length - 1] = nextToday;
-
-            const nextHeartRates =
-              parsedBpms.length > 0
-                ? [
-                    ...parsedBpms.slice(0, 6).map((v, idx) => ({
-                      id: `hr-file-${Date.now()}-${idx}`,
-                      bpm: v,
-                      context: (v > 95 ? 'Yürüyüş' : 'Dinlenme') as 'Yürüyüş' | 'Dinlenme',
-                      time: nowTime,
-                      source: 'health' as const,
-                    })),
-                    ...prev.heartRates,
-                  ].slice(0, 14)
-                : prev.heartRates;
-
-            const nextSleepLogs =
-              parsedSleepHours !== null
-                ? [
-                    {
-                      id: `slp-file-${Date.now()}`,
-                      hours: parsedSleepHours,
-                      quality: (parsedSleepHours >= 7.5
-                        ? 'Mükemmel'
-                        : parsedSleepHours >= 6.5
-                        ? 'İyi'
-                        : 'Orta') as 'Mükemmel' | 'İyi' | 'Orta',
-                      bedtime: '—',
-                      wakeTime: '—',
-                      dateLabel: new Date().toLocaleDateString(activeLocale),
-                      source: 'health' as const,
-                    },
-                    ...prev.sleepLogs,
-                  ]
-                : prev.sleepLogs;
-
-            const hrVals = nextHeartRates.map((h) => h.bpm);
-
-            return {
-              ...prev,
-              settings: { ...prev.settings, healthSyncEnabled: true },
-              todaySteps: nextToday,
-              weeklySteps: nextWeekly,
-              thirtyDaySteps: nextThirty,
-              hourlyToday: nextHourly,
-              heartRates: nextHeartRates,
-              sleepLogs: nextSleepLogs,
-              healthSync: {
-                ...prev.healthSync,
-                lastSyncedAt: nowTime,
-                sourceName: fileName,
-                syncedSteps: nextToday,
-                avgBpm:
-                  hrVals.length > 0
-                    ? Math.round(hrVals.reduce((a, b) => a + b, 0) / hrVals.length)
-                    : prev.healthSync.avgBpm,
-                minBpm: hrVals.length > 0 ? Math.min(...hrVals) : prev.healthSync.minBpm,
-                maxBpm: hrVals.length > 0 ? Math.max(...hrVals) : prev.healthSync.maxBpm,
-                sleepHours: parsedSleepHours ?? prev.healthSync.sleepHours,
-                syncedMetrics: ['steps', 'heartRate', 'sleep'],
-              },
-              friends: prev.friends.map((f) =>
-                f.isUser ? { ...f, stepsToday: nextToday, lastActive: 'Şimdi' } : f
-              ),
-              challenges: prev.challenges.map((c) => {
-                if (c.type === 'daily') return { ...c, currentProgress: nextToday };
-                if (c.type === 'monthly') return { ...c, currentProgress: prev.allTimeBaseSteps + nextToday };
-                return c;
-              }),
-            };
-          });
-
-          const summaryParts: string[] = [];
-          if (parsedSteps !== null) {
-            summaryParts.push(
-              `${formatLocalizedNumber(parsedSteps, activeLang)} ${translate(activeLang, 'nav.stepUnit')}`
-            );
-          }
-          if (parsedBpms.length > 0) summaryParts.push(`${parsedBpms[0]} bpm`);
-          if (parsedSleepHours !== null) {
-            summaryParts.push(
-              `${formatLocalizedNumber(parsedSleepHours, activeLang, 1)} ${translate(activeLang, 'nav.hourShort')}`
-            );
-          }
-          showToast(
-            translateStoreToast(activeLang, 'healthFileImported', {
-              summary: summaryParts.join(' · '),
-            })
-          );
-          return true;
-        } catch {
-          showToast(translateStoreToast(activeLang, 'healthFileError'));
-          return false;
-        }
-      },
+      syncFromHealthApp: () => { void (healthOptIn && healthStatus !== 'notDetermined' ? refreshHealth() : connectHealth()); },
+      enableHealthMetricAndSync: () => { void connectHealth(); },
 
       addSteps: (delta, floorsDelta = 0) =>
         setState((prev) => {
@@ -724,9 +598,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           };
         }),
 
-      importHistoricalSteps: () => {
-        showToast(activeLang==='tr'?'Geçmiş adımlar için gerçek bir veri dosyası seç. Örnek veri eklenmedi.':'Choose a real data file to import past steps. No sample data was added.');
-      },
+      importHistoricalSteps: () => { void (healthOptIn && healthStatus !== 'notDetermined' ? refreshHealth() : connectHealth()); },
 
       cheerFriend: (id) => {
         setState((prev) => ({
@@ -1046,7 +918,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       },
     }),
-    [state, toastMessage, deviceSteps]
+    [state, toastMessage, deviceSteps, health, healthStatus, healthOptIn, connectHealth, refreshHealth, disconnectHealth]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

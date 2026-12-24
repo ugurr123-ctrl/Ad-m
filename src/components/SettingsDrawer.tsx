@@ -1,4 +1,3 @@
-import { motionCopy } from '../native/motionCopy';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
@@ -35,6 +34,7 @@ import { ACCENT_SWATCHES, computeBmi, formatWeight, useApp } from '../store/AppC
 import { getLanguageMeta, LANGUAGES } from '../i18n';
 import { ThemeMode } from '../types';
 import { HealthAccessPanel } from './HealthAccessPanel';
+import { ProfileNumberSelect } from './ProfileNumberSelect';
 
 interface SettingsDrawerProps {
   open: boolean;
@@ -69,7 +69,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
     setLanguage,
     updateProfile,
     updateSettings,
-    syncFromHealthApp,
+    healthStatus,
     exportAppData,
     exportCsvData,
     importAppData,
@@ -111,7 +111,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
     { q: t('ob.step1Title'), a: t('ob.s1CardDesc') },
     { q: t('set.exportData'), a: t('ob.privacyNote') },
     { q: t('qa.dailyGoal'), a: t('ob.s5Desc') },
-    { q: t('set.healthAccess'), a: t('health.readDesc') },
+    { q: t('set.healthAccess'), a: lang === 'tr' ? 'Apple Sağlık izinlerinden seçtiğin verileri yalnızca okunur olarak kullanırız. Erişimi Sağlık ayarlarından yönetebilirsin.' : 'Read-only access to the data you select in Apple Health. Manage access in Health settings.' },
   ];
 
   const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -297,13 +297,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           )}
 
           {subPanel === 'health' && (
-            <HealthAccessPanel
-              onConfirm={() => {
-                updateSettings({ healthSyncEnabled: false });
-                showToast(motionCopy(lang)[11]);
-                setSubPanel(null);
-              }}
-            />
+            <HealthAccessPanel />
           )}
 
           {subPanel === 'profile' && (
@@ -391,29 +385,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
           )}
 
           {subPanel === 'watch' && (
-            <div className="surface-card rounded-2xl p-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <Watch className="w-6 h-6" style={{ color: 'var(--accent)' }} />
-                <div>
-                  <h3 className="font-display font-bold text-base">{t('set.smartWatch')}</h3>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {settings.watchConnected
-                      ? `${t('set.connected')} · ${t('nav.now')}`
-                      : t('set.setup')}
-                  </p>
-                </div>
+            <div className="space-y-4">
+              <div className="surface-card rounded-2xl p-4 space-y-2">
+                <p className="font-semibold">Apple Watch</p>
+                <p className="text-sm text-[var(--text-secondary)]">{lang === 'tr' ? 'Apple Watch ölçümleri, iPhone Sağlık uygulamasında kayıtlı ve izinli olduğunda otomatik okunur. StepStamp ayrı bir saat bağlantısı kurmaz.' : 'Apple Watch measurements are read when saved in Apple Health and permitted on iPhone. StepStamp does not pair directly with a watch.'}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  updateSettings({ watchConnected: !settings.watchConnected });
-                  showToast(settings.watchConnected ? t('set.disconnect') : t('set.connected'));
-                }}
-                className="w-full min-h-[46px] rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-              >
-                {settings.watchConnected ? t('set.disconnect') : t('set.syncDevice')}
-              </button>
+              <HealthAccessPanel />
             </div>
           )}
 
@@ -466,52 +443,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
 
           {subPanel === 'body' && (
             <div className="surface-card rounded-2xl p-5 space-y-4">
-              <div className="flex justify-between items-center pb-3 border-b border-[var(--border-hairline)]">
-                <span className="text-xs text-[var(--text-muted)]">{t('ob.s8CalcBmi')}</span>
-                <span className="font-mono-num text-xl font-bold">{formatNum(bmi, 1)}</span>
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>{t('home.weight')}</span>
-                  <span className="font-mono-num">{profile.weightKg} kg</span>
-                </div>
-                <input
-                  type="range"
-                  min={40}
-                  max={160}
-                  value={profile.weightKg}
-                  onChange={(e) => updateProfile({ weightKg: Number(e.target.value) })}
-                  className="w-full accent-[var(--accent)]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>{t('ob.height')}</span>
-                  <span className="font-mono-num">{profile.heightCm} cm</span>
-                </div>
-                <input
-                  type="range"
-                  min={135}
-                  max={215}
-                  value={profile.heightCm}
-                  onChange={(e) => updateProfile({ heightCm: Number(e.target.value) })}
-                  className="w-full accent-[var(--accent)]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <div className="flex justify-between text-xs font-semibold">
-                  <span>{t('ob.birthYear')}</span>
-                  <span className="font-mono-num">{profile.birthYear}</span>
-                </div>
-                <input
-                  type="range"
-                  min={1950}
-                  max={2012}
-                  value={profile.birthYear}
-                  onChange={(e) => updateProfile({ birthYear: Number(e.target.value) })}
-                  className="w-full accent-[var(--accent)]"
-                />
-              </div>
+              <p className="text-xs text-[var(--text-muted)]">{lang === 'tr' ? 'Profil bilgilerin hesaplamalarda kullanılır. Bunlar Apple Sağlık ölçümü değildir.' : 'Profile details are used for calculations, not Apple Health measurements.'}</p>
+              <ProfileNumberSelect label={t('home.weight')} value={profile.weightKg} min={20} max={300} unit="kg" emptyLabel={t('ob.select')} onChange={n=>updateProfile({weightKg:n})} format={n=>formatNum(n,Number.isInteger(n)?0:1)}/>
+              <ProfileNumberSelect label={t('ob.height')} value={profile.heightCm} min={80} max={250} unit="cm" emptyLabel={t('ob.select')} onChange={n=>updateProfile({heightCm:n})}/>
+              <ProfileNumberSelect label={lang==='tr'?'Yaş':'Age'} value={profile.birthYear>0?new Date().getFullYear()-profile.birthYear:0} min={13} max={120} emptyLabel={t('ob.select')} onChange={n=>updateProfile({birthYear:n?new Date().getFullYear()-n:0})}/>
             </div>
           )}
 
@@ -791,7 +726,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                 <li>
                   {t('set.appLanguage')} ({LANGUAGES.length}: TR, EN, DE, FR, ES, IT, RU, AR)
                 </li>
-                <li>{t('health.subtitle')}</li>
+                <li>{lang === 'tr' ? 'Apple Sağlık ile doğrudan, izinli ve salt okunur bağlantı' : 'Direct, permission-based, read-only Apple Health access'}</li>
                 <li>{t('ob.pro4')} & {t('ob.pro5')} & {t('ob.pro6')}</li>
                 <li>{t('set.exportCsv')} & JSON</li>
               </ul>
@@ -996,13 +931,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                     <Heart className="w-4 h-4 text-rose-500 fill-rose-500" />,
                     t('set.healthAccess'),
                     () => setSubPanel('health'),
-                    `${state.healthPermissions.filter((p) => p.enabled).length}/13`
+                    healthStatus === 'ready' ? (lang === 'tr' ? 'Okuma tamamlandı' : 'Read complete') : t('set.setup')
                   )}
                   {renderRow(
                     <Watch className="w-4 h-4" style={{ color: 'var(--accent)' }} />,
                     t('set.smartWatch'),
                     () => setSubPanel('watch'),
-                    settings.watchConnected ? t('set.connected') : t('set.setup')
+                    t('set.setup')
                   )}
                   {renderRow(
                     <Watch className="w-4 h-4 text-[var(--text-secondary)]" />,
@@ -1034,7 +969,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({ open, onClose })
                     <User className="w-4 h-4" style={{ color: 'var(--accent)' }} />,
                     t('set.bodyMetrics'),
                     () => setSubPanel('body'),
-                    formatWeight(profile.weightKg, settings.unitSystem, lang)
+                    profile.weightKg>0?formatWeight(profile.weightKg, settings.unitSystem, lang):(lang==='tr'?'Belirtilmedi':'Not set')
                   )}
                   {renderRow(
                     <Bell className="w-4 h-4" style={{ color: 'var(--accent)' }} />,

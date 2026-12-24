@@ -45,6 +45,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSHealthShareUsageDescription</key>
+	<string>StepStamp reads your selected Apple Health activity, workouts, heart rate, sleep and body measurements so you can view your actual data. StepStamp does not write to Apple Health.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>StepStamp reads your iPhone step count to show your activity on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

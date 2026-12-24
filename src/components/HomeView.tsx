@@ -1,5 +1,6 @@
+import { healthDay, healthTotal, measuredSteps, stepTotal } from '../native/healthPresentation';
 import { motionCopy } from '../native/motionCopy';
-import { dayKeys, periodTotal } from '../native/deviceSteps';
+import { dayKeys } from '../native/deviceSteps';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
@@ -81,44 +82,11 @@ function readRoute(): RouteData {
   }
 }
 
-function routeImport(text: string, today: string): Record<string, number> {
-  const input: unknown = JSON.parse(text);
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    !('days' in input) ||
-    !Array.isArray(input.days) ||
-    !input.days.length ||
-    input.days.length > 366
-  ) {
-    throw new Error('JSON: days[1..366] required.');
-  }
-  const result: Record<string, number> = {};
-  for (const day of input.days) {
-    if (
-      typeof day?.date !== 'string' ||
-      !routeDateIsValid(day.date) ||
-      day.date > today ||
-      !routeStepsAreValid(day.steps)
-    ) {
-      throw new Error('YYYY-MM-DD (<= today), steps 0..100000.');
-    }
-    if (Object.prototype.hasOwnProperty.call(result, day.date)) {
-      throw new Error('Duplicate date.');
-    }
-    result[day.date] = day.steps;
-  }
-  return result;
-}
-
 function WeeklyRoute({ stepGoal, monday }: { stepGoal: number; monday: boolean }) {
-  const { locale, t } = useApp();
+  const { locale, t, health, deviceSteps, lang } = useApp();
   const [route, setRoute] = useState<RouteData>(readRoute);
   const [notice, setNotice] = useState('');
   const [todayKey, setTodayKey] = useState(() => routeDateKey(new Date()));
-  const [importing, setImporting] = useState(false);
-  const [pasted, setPasted] = useState('');
-  const [confirmClear, setConfirmClear] = useState(false);
 
   const routeDayNames = [
     t('day.sun'),
@@ -160,31 +128,13 @@ function WeeklyRoute({ stepGoal, monday }: { stepGoal: number; monday: boolean }
     }
   };
 
-  const applyRouteText = (text: string) => {
-    try {
-      const data = routeImport(text, routeDateKey(new Date()));
-      if (!store({ ...route, steps: { ...route.steps, ...data } })) return false;
-      setNotice(t('home.routeImported', { count: Object.keys(data).length }));
-      return true;
-    } catch (err) {
-      setNotice(
-        err instanceof SyntaxError
-          ? t('home.routeInvalidJson')
-          : err instanceof Error
-          ? err.message
-          : t('home.routeReadError')
-      );
-      return false;
-    }
-  };
-
   const today = new Date(todayKey + 'T12:00:00');
   const offset = (today.getDay() + (monday ? 6 : 0)) % 7;
   const week = Array.from({ length: 7 }, (_, i) => {
     const date = new Date(today);
     date.setDate(today.getDate() - offset + i);
     const key = routeDateKey(date);
-    const count = key <= todayKey ? route.steps[key] : undefined;
+    const count = key <= todayKey ? (measuredSteps(health, deviceSteps.enabled && deviceSteps.status === 'authorized' && !deviceSteps.refreshing ? deviceSteps.readings : [], key)?.steps ?? route.steps[key]) : undefined;
     return { key, date, count, reached: typeof count === 'number' && count >= stepGoal };
   });
   const achieved = week.filter((day) => day.reached).length;
@@ -271,97 +221,8 @@ function WeeklyRoute({ stepGoal, monday }: { stepGoal: number; monday: boolean }
           ? t('home.routeCompleted')
           : hasData
           ? t('home.routeHasData')
-          : t('home.routeNoData')}
+          : (lang==='tr'?'Veri yok. Apple Sağlık’a veya iPhone adım sensörüne bağlan.':'No data. Connect Apple Health or the iPhone step sensor.')}
       </p>
-      <details className="border-t border-[var(--border-hairline)] pt-2">
-        <summary className="cursor-pointer text-[11px] font-semibold text-[var(--text-secondary)]">
-          {t('home.routeImportTitle')}
-        </summary>
-        <p className="my-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
-          {t('home.routeImportHint')}
-        </p>
-        <p className="mb-2 break-all font-mono text-[10px] text-[var(--text-secondary)]">
-          {JSON.stringify({ days: [{ date: todayKey, steps: 3500 }] })}
-        </p>
-        <label className="block text-[11px] font-semibold">
-          {t('home.routeFileLabel')}
-          <input
-            type="file"
-            accept=".json,application/json"
-            disabled={importing}
-            className="mt-1 block w-full min-w-0 max-w-full text-[11px] file:mr-2 file:rounded-lg file:border-0 file:bg-[var(--bg-surface-solid)] file:p-2 file:text-inherit"
-            onChange={async (e) => {
-              const file = e.currentTarget.files?.[0];
-              e.currentTarget.value = '';
-              if (!file) return;
-              setNotice('');
-              if (file.size > 128 * 1024) {
-                setNotice(t('home.routeFileTooBig'));
-                return;
-              }
-              setImporting(true);
-              try {
-                applyRouteText(await file.text());
-              } catch {
-                setNotice(t('home.routeReadError'));
-              } finally {
-                setImporting(false);
-              }
-            }}
-          />
-        </label>
-        <details className="mt-2">
-          <summary className="cursor-pointer text-[11px] text-[var(--text-secondary)]">
-            {t('home.routePasteJson')}
-          </summary>
-          <textarea
-            aria-label={t('home.routePasteJson')}
-            maxLength={131072}
-            value={pasted}
-            onChange={(e) => setPasted(e.currentTarget.value)}
-            rows={3}
-            className="mt-1 w-full rounded-lg surface-card p-2 text-xs"
-          />
-          <button
-            type="button"
-            disabled={!pasted.trim() || importing}
-            onClick={() => {
-              if (applyRouteText(pasted.trim())) setPasted('');
-            }}
-            className="surface-card rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
-          >
-            {t('home.routeImportBtn')}
-          </button>
-        </details>
-        {Object.keys(route.steps).length > 0 &&
-          (confirmClear ? (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs" role="group">
-              <span>{t('home.routeClearPrompt')}</span>
-              <button type="button" className="underline" onClick={() => setConfirmClear(false)}>
-                {t('nav.cancel')}
-              </button>
-              <button
-                type="button"
-                className="font-bold underline"
-                onClick={() => {
-                  setConfirmClear(false);
-                  if (store({ ...route, steps: {} })) setNotice(t('home.routeCleared'));
-                }}
-              >
-                {t('home.routeClearConfirm')}
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              disabled={importing}
-              className="mt-2 underline text-[11px] text-[var(--text-secondary)]"
-              onClick={() => setConfirmClear(true)}
-            >
-              {t('home.routeClearBtn')}
-            </button>
-          ))}
-      </details>
       {notice && (
         <p role="status" className="text-xs leading-relaxed text-[var(--text-secondary)]">
           {notice}
@@ -383,7 +244,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     locale,
     t,
     formatNum,
-    deviceSteps,
+    deviceSteps, health, healthStatus, healthOptIn, connectHealth, refreshHealth,
     completeWeightPlanSession,
     syncFromHealthApp,
     enableHealthMetricAndSync,
@@ -439,15 +300,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
         t('nav.today'),
       ];
 
-  const nativeTotal = deviceSteps.enabled ? periodTotal(deviceSteps.readings, dayKeys(period === 'G' ? 1 : period === 'H' ? 7 : 30)) : null;
-  const missingNative = deviceSteps.enabled && nativeTotal === null;
+  const tr = lang === 'tr';
+  const noData = tr ? 'Veri yok' : 'No data';
+  const dates = dayKeys(period === 'G' ? 1 : period === 'H' ? 7 : 30);
+  const motionRows = deviceSteps.enabled && deviceSteps.status === 'authorized' && !deviceSteps.refreshing ? deviceSteps.readings : [];
+  const stepSummary = stepTotal(health, motionRows, dates);
+  const periodSteps = stepSummary.value ?? 0;
+  const missingNative = stepSummary.value === null;
+  const nativeTotal = stepSummary.value;
   const motionText = motionCopy(lang);
-  const periodSteps = useMemo(() => {
-    if (deviceSteps.enabled) return nativeTotal ?? 0;
-    if (period === 'G') return state.todaySteps;
-    if (period === 'H') return state.weeklySteps.reduce((a, b) => a + b, 0);
-    return state.allTimeBaseSteps + state.todaySteps;
-  }, [period, state.todaySteps, state.weeklySteps, state.allTimeBaseSteps, deviceSteps.enabled, nativeTotal]);
+  const today = healthDay(health, localDate(currentDate));
+  const distance = healthTotal(health, dates, 'distanceM').value;
+  const energy = healthTotal(health, dates, 'activeCalories').value;
+  const exercise = healthTotal(health, dates, 'exerciseMinutes').value;
+  const flights = healthTotal(health, dates, 'flights').value;
+  const unit = settings.unitSystem === 'imperial' ? 'mi' : 'km';
+  const val = (v:number|null|undefined, decimals=0) => v == null ? noData : formatNum(v,decimals);
+  const healthWorkouts = health?.workouts.filter(w => localDate(new Date(w.start)).startsWith(`${year}-${String(month+1).padStart(2,'0')}`)) ?? [];
+  const healthWorkoutDay = (w: typeof healthWorkouts[number], day: number) => localDate(new Date(w.start)) === localDate(new Date(year,month,day));
+  const workoutTypeLabel = (type: string) => translateWorkoutType(lang, ({walking:'Yürüyüş',running:'Koşu',hiking:'Doğa Yürüyüşü',cycling:'Bisiklet'} as Record<string,string>)[type] ?? (tr?'Diğer':'Other'));
 
   const periodGoal = useMemo(() => {
     if (period === 'G') return profile.dailyStepGoal;
@@ -458,84 +329,25 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const periodLabel =
     period === 'G' ? t('nav.today') : period === 'H' ? t('nav.thisWeek') : t('nav.thisMonth');
 
-  const metrics = computeDerivedMetrics(periodSteps, profile, settings.unitSystem, lang);
-  const bmi = computeBmi(profile.weightKg, profile.heightCm);
-
-  const nativeWeek = dayKeys(7).map(day => deviceSteps.readings.find(r => r.day === day));
-  const nativeDays = dayKeys(30).map(day => deviceSteps.readings.find(r => r.day === day));
+  const nativeWeek = dayKeys(7).map(day => measuredSteps(health, motionRows, day));
+  const nativeDays = dayKeys(30).map(day => measuredSteps(health, motionRows, day));
   let nativeStreak = 0;
   for (let i = nativeDays.length - 1; i >= 0; i--) {
     if (!nativeDays[i] || nativeDays[i]!.steps < profile.dailyStepGoal) break;
     nativeStreak++;
   }
 
-  // Compute current streak
-  const currentStreak = useMemo(() => {
-    let streak = 0;
-    for (let i = state.thirtyDaySteps.length - 1; i >= 0; i--) {
-      if (state.thirtyDaySteps[i] >= profile.dailyStepGoal) {
-        streak++;
-      } else {
-        break;
-      }
-    }
-    return streak;
-  }, [state.thirtyDaySteps, profile.dailyStepGoal]);
-
-  // Smooth SVG bezier path for 7-day trend chart
-  const chartData = useMemo(() => {
-    const values = state.weeklySteps;
-    const maxVal = Math.max(profile.dailyStepGoal * 1.25, ...values, 1000);
-    const width = 340;
-    const height = 104;
-    const padX = 18;
-    const padY = 14;
-    const stepX = (width - padX * 2) / (values.length - 1);
-
-    const points = values.map((v, i) => ({
-      x: padX + i * stepX,
-      y: height - padY - (v / maxVal) * (height - padY * 2),
-      value: v,
-    }));
-
-    let linePath = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 0; i < points.length - 1; i++) {
-      const p0 = points[i];
-      const p1 = points[i + 1];
-      const cx1 = p0.x + (p1.x - p0.x) * 0.45;
-      const cx2 = p1.x - (p1.x - p0.x) * 0.45;
-      linePath += ` C ${cx1} ${p0.y}, ${cx2} ${p1.y}, ${p1.x} ${p1.y}`;
-    }
-
-    const areaPath = `${linePath} L ${points[points.length - 1].x} ${height} L ${points[0].x} ${height} Z`;
-    const goalY = height - padY - (profile.dailyStepGoal / maxVal) * (height - padY * 2);
-
-    return { points, linePath, areaPath, goalY, width, height };
-  }, [state.weeklySteps, profile.dailyStepGoal]);
-
-  // Health App permission flags for Steps, Heart Rate, and Sleep
-  const stepsPermissionOn =
-    settings.healthSyncEnabled && Boolean(state.healthSync.lastSyncedAt) &&
-    state.healthPermissions.some((p) => p.id === 'steps' && p.enabled);
-  const hrPermissionOn =
-    settings.healthSyncEnabled &&
-    state.healthPermissions.some(
-      (p) => (p.id === 'heart_rate' || p.id === 'resting_hr') && p.enabled
-    );
-  const sleepPermissionOn =
-    settings.healthSyncEnabled &&
-    state.healthPermissions.some((p) => p.id === 'sleep' && p.enabled);
-
-  const healthSourceLabel =
-    state.healthSync.sourceName === 'Sağlık Uygulaması'
-      ? t('health.sourceName')
-      : state.healthSync.sourceName;
-
+  const stepsPermissionOn = healthOptIn;
+  const healthDescription = healthStatus === 'loading' ? (tr?'Apple Sağlık okunuyor…':'Reading Apple Health…')
+    : healthStatus === 'ready' ? (tr?'Apple Sağlık · Yalnızca izinli ölçümler':'Apple Health · permitted measurements only')
+    : healthStatus === 'unavailable' ? (tr?'Apple Sağlık yalnızca desteklenen iPhone uygulamasında kullanılabilir.':'Apple Health requires a supported iPhone app.')
+    : healthStatus === 'error' ? (tr?'Sağlık verisi okunamadı. Tekrar dene.':'Could not read health data. Try again.')
+    : (tr?'Apple Sağlık’a bağlanarak adım, antrenman, uyku ve diğer ölçümlerini gör.':'Connect Apple Health to see steps, workouts, sleep and other measurements.');
   const totalLoggedCalories = state.calories.reduce((sum, c) => sum + c.kcal, 0);
-  const latestHeartRate = state.heartRates[0];
-  const latestSleep = state.sleepLogs[0];
-  const stepsToBurnCalories = Math.round(totalLoggedCalories / 0.045);
-
+  const healthWeight = health?.latestWeightKg;
+  const hr = today?.avgBpm;
+  const sleep = today?.sleepHours;
+  const source = stepSummary.source === 'health' ? 'Apple Health' : stepSummary.source === 'device' ? 'iPhone' : stepSummary.source === 'mixed' ? 'Apple Health + iPhone' : '';
   return (
     <div className="space-y-6 pb-8">
       {/* Compact Sticky Contextual Top Bar */}
@@ -624,6 +436,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               periodLabel={periodLabel}
               isWalkingLive={false}
             />
+            <p className="text-center text-xs text-[var(--text-muted)]">{missingNative ? noData : `${source} · ${stepSummary.count}/${dates.length} ${t('nav.days')}`}</p>
 
             {deviceSteps.supported && (
               <div className="rounded-2xl surface-subtle p-4 text-sm space-y-2" aria-live="polite">
@@ -653,12 +466,12 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => syncFromHealthApp({ enableCorePermissions: !stepsPermissionOn })}
+                onClick={() => void (healthOptIn && healthStatus !== 'notDetermined' ? refreshHealth() : connectHealth())} disabled={healthStatus==='loading'}
                 className="min-h-[42px] px-3.5 rounded-xl surface-subtle border border-[var(--border-hairline)] hover:border-[var(--accent)] text-xs font-semibold flex items-center gap-1.5 transition-colors"
-                title={t('home.healthSync')}
+                title={tr?'Apple Sağlık':'Apple Health'}
               >
                 <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                <span>{t('home.healthSync')}</span>
+                <span>{healthOptIn && healthStatus !== 'notDetermined' ? (tr?'Sağlığı yenile':'Refresh Health') : (tr?'Apple Sağlık’a bağlan':'Connect Apple Health')}</span>
               </button>
             </div>
 
@@ -666,15 +479,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
             <div className="flex items-center justify-center gap-2 text-[11px] text-[var(--text-muted)] text-center">
               <Heart className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />
               <span>
-                {stepsPermissionOn
-                  ? t('home.healthConnected', {
-                      source: healthSourceLabel,
-                      time:
-                        state.healthSync.lastSyncedAt === 'Şimdi'
-                          ? t('nav.now')
-                          : state.healthSync.lastSyncedAt || t('nav.now'),
-                    })
-                  : t('home.healthDisconnected')}
+                {healthDescription}
               </span>
             </div>
 
@@ -683,7 +488,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center justify-center gap-1">
                   <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>{deviceSteps.enabled ? (deviceSteps.readings.length ? nativeStreak : '—') : currentStreak}</span>
+                  <span>{nativeDays.some(Boolean) ? nativeStreak : '—'}</span>
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {t('nav.streak')}
@@ -691,21 +496,21 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {missingNative ? '—' : formatNum(metrics.kcal)}
+                  {energy == null ? '—' : formatNum(energy)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">kcal</p>
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {missingNative ? '—' : metrics.distanceDisplay}
+                  {distance == null ? '—' : formatNum(distance/(unit==='mi'?1609.344:1000),1)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
-                  {metrics.distanceUnit}
+                  {unit}
                 </p>
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {missingNative ? '—' : formatNum(metrics.minutes)}
+                  {exercise == null ? '—' : formatNum(exercise)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {t('nav.minutes')}
@@ -713,13 +518,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div className="px-1.5 sm:px-2 text-center">
                 <p className="font-mono-num text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                  {!deviceSteps.enabled && period === 'G' ? state.todayFloors : '—'}
+                  {flights == null ? '—' : formatNum(flights)}
                 </p>
                 <p className="text-[11px] text-[var(--text-muted)] mt-0.5 truncate">
                   {t('nav.floors')}
                 </p>
               </div>
             </div>
+            <p className="text-center text-[11px] text-[var(--text-muted)]">{tr?'Enerji, mesafe, egzersiz ve kat: Apple Sağlık ölçümleri. Eksik veri: —':'Energy, distance, exercise and floors: Apple Health measurements. Missing data: —'}</p>
           </section>
 
           {/* 7-Day Trend Wave Chart Card */}
@@ -730,7 +536,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <p className="text-xs text-[var(--text-muted)]">
                   {weekDayNames[selectedDayIdx]} ·{' '}
                   <span className="font-mono-num font-semibold text-[var(--text-primary)]">
-                    {deviceSteps.enabled ? (nativeWeek[selectedDayIdx] ? formatNum(nativeWeek[selectedDayIdx]!.steps) : '—') : formatNum(state.weeklySteps[selectedDayIdx])} {t('nav.stepUnit')}
+                    {nativeWeek[selectedDayIdx] ? formatNum(nativeWeek[selectedDayIdx]!.steps) : noData} {t('nav.stepUnit')}
                   </span>
                 </p>
               </div>
@@ -739,106 +545,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </span>
             </div>
 
-            {deviceSteps.enabled ? <div className="space-y-1">
-              {nativeWeek.map((reading, index) => <div key={index} className="flex justify-between items-center text-xs py-1.5 border-b border-[var(--border-hairline)]">
-                <span>{dayKeys(7)[index]}</span>
-                <strong>{reading ? formatNum(reading.steps) : '—'}</strong>
-              </div>)}
-              <p className="text-xs text-[var(--text-muted)]">{motionText[9]}</p>
-            </div> : <>
-            {/* Day Selector Row */}
-            <div className="grid grid-cols-7 gap-1">
-              {weekDays.map((day, idx) => {
-                const active = selectedDayIdx === idx;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedDayIdx(idx)}
-                    className={`min-h-[34px] rounded-lg text-xs font-bold transition-colors ${
-                      active ? '' : 'text-[var(--text-muted)] hover:bg-[var(--bg-subtle)]'
-                    }`}
-                    style={
-                      active
-                        ? { backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }
-                        : undefined
-                    }
-                  >
-                    {day}
-                  </button>
-                );
-              })}
+            <div className="space-y-1">
+              {nativeWeek.map((reading,index)=><button type="button" onClick={()=>setSelectedDayIdx(index)} key={index} className="w-full flex justify-between items-center text-xs py-2 border-b border-[var(--border-hairline)]"><span>{new Date(dayKeys(7)[index]+'T12:00:00').toLocaleDateString(locale,{weekday:'short',day:'numeric',month:'short'})}</span><strong>{reading ? formatNum(reading.steps) : noData}</strong></button>)}
+              <p className="text-xs text-[var(--text-muted)]">{tr?'Sadece ölçüm bulunan günler gösterilir.':'Only measured days are shown.'}</p>
             </div>
-
-            {/* Smooth SVG Area Chart */}
-            <div className="w-full overflow-hidden">
-              <svg
-                viewBox={`0 0 ${chartData.width} ${chartData.height}`}
-                className="w-full h-28 overflow-visible"
-              >
-                <defs>
-                  <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.22" />
-                    <stop offset="100%" stopColor="var(--accent)" stopOpacity="0.01" />
-                  </linearGradient>
-                </defs>
-
-                {chartData.points.map((pt, idx) => (
-                  <line
-                    key={idx}
-                    x1={pt.x}
-                    y1={8}
-                    x2={pt.x}
-                    y2={chartData.height}
-                    stroke="var(--border-hairline)"
-                    strokeWidth={1}
-                  />
-                ))}
-
-                <line
-                  x1={10}
-                  y1={chartData.goalY}
-                  x2={chartData.width - 10}
-                  y2={chartData.goalY}
-                  stroke="var(--text-muted)"
-                  strokeWidth={1.2}
-                  strokeDasharray="3 4"
-                  opacity={0.65}
-                />
-
-                <path d={chartData.areaPath} fill="url(#trendGrad)" />
-                <path
-                  d={chartData.linePath}
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth={2.75}
-                  strokeLinecap="round"
-                  style={{ filter: 'drop-shadow(0 0 6px var(--accent-glow))' }}
-                />
-
-                {chartData.points.map((pt, idx) => {
-                  const isSel = idx === selectedDayIdx;
-                  return (
-                    <g
-                      key={idx}
-                      className="cursor-pointer"
-                      onClick={() => setSelectedDayIdx(idx)}
-                    >
-                      <circle cx={pt.x} cy={pt.y} r={12} fill="transparent" />
-                      <circle
-                        cx={pt.x}
-                        cy={pt.y}
-                        r={isSel ? 5.5 : 3.2}
-                        fill="var(--bg-surface-solid)"
-                        stroke={isSel ? 'var(--accent-gold)' : 'var(--accent)'}
-                        strokeWidth={isSel ? 3 : 2}
-                      />
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
-            </>}
             <WeeklyRoute stepGoal={profile.dailyStepGoal} monday={settings.weekStartsMonday} />
           </section>
 
@@ -868,11 +578,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
             <div className="flex items-baseline justify-between">
               <p className="font-display text-2xl font-bold">
-                {t('home.decShort')}{' '}
-                <span className="text-[var(--text-muted)] font-normal">2026</span>
+                {monthLabel}
               </p>
               <p className="text-sm text-[var(--text-muted)] tabular-nums">
-                {t('home.workoutCount', { count: state.workouts.length })}
+                {t('home.workoutCount', { count: state.workouts.length + healthWorkouts.length })}
               </p>
             </div>
 
@@ -882,7 +591,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 const dayNum = idx + 1;
                 const isToday = dayNum === currentDate.getDate();
                 const isSelected = selectedCalDay === dayNum;
-                const hasWorkout = state.workouts.some(w=>matchWorkoutDay(w,dayNum));
+                const hasWorkout = state.workouts.some(w=>matchWorkoutDay(w,dayNum)) || healthWorkouts.some(w=>healthWorkoutDay(w,dayNum));
                 return (
                   <button
                     key={dayNum}
@@ -904,7 +613,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                         : undefined
                     }
                   >
-                    {hasWorkout ? '✓' : isSelected || isToday ? dayNum : ''}
+                    {hasWorkout ? '✓' : dayNum}
                   </button>
                 );
               })}
@@ -925,6 +634,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {t('home.addWorkoutPlus')}
                 </button>
               </div>
+              {healthWorkouts.filter(w=>healthWorkoutDay(w,selectedCalDay)).map(w=><div key={w.id} className="rounded-xl surface-subtle p-3 text-xs"><p className="font-semibold">{workoutTypeLabel(w.type)} · Apple Health</p><p>{formatNum(w.durationSec/60,1)} {t('nav.minShort')} · {w.distanceM == null ? noData : formatNum(w.distanceM/1000,2)+' km'} · {w.calories == null ? noData : formatNum(w.calories)+' kcal'}</p></div>)}
               {state.workouts.filter((w) => matchWorkoutDay(w,selectedCalDay)).length > 0 ? (
                 state.workouts
                   .filter((w) => matchWorkoutDay(w,selectedCalDay))
@@ -939,7 +649,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     </div>
                   ))
               ) : (
-                <p className="text-xs text-[var(--text-muted)]">{t('home.noWorkoutDay')}</p>
+                healthWorkouts.some(w=>healthWorkoutDay(w,selectedCalDay)) ? null : <p className="text-xs text-[var(--text-muted)]">{noData}</p>
               )}
             </div>
           </section>
@@ -1005,10 +715,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </div>
               <div>
                 <p className="font-mono-num text-2xl font-bold tracking-tight">
-                  {formatWeight(profile.weightKg, settings.unitSystem, lang)}
+                  {healthWeight == null ? noData : formatWeight(healthWeight, settings.unitSystem, lang)}
                 </p>
                 <p className="text-xs text-[var(--text-muted)] mt-0.5 font-mono-num">
-                  {t('nav.bmi')} {formatNum(bmi, 1)}
+                  {healthWeight != null ? 'Apple Health' : (tr?'Sağlık ölçümü yok':'No health measurement')}
                 </p>
               </div>
             </button>
@@ -1029,20 +739,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               </div>
-              <div className="flex items-center gap-2 pt-0.5">
-                <span className="w-9 h-9 rounded-xl surface-subtle flex items-center justify-center text-[10px] font-mono-num font-bold text-[var(--text-muted)]">
-                  5K
-                </span>
-                <span className="w-9 h-9 rounded-xl surface-subtle flex items-center justify-center text-[var(--text-secondary)]">
-                  <Layers className="w-4 h-4" />
-                </span>
-                <span
-                  className="w-9 h-9 rounded-xl flex items-center justify-center"
-                  style={{ backgroundColor: 'var(--accent-gold)', color: '#082028' }}
-                >
-                  <Award className="w-4 h-4" />
-                </span>
-              </div>
+              <div className="flex items-center gap-1.5 pt-0.5">{[1000,5000,10000].map(threshold=><span key={threshold} className="w-10 h-9 rounded-xl surface-subtle flex items-center justify-center text-[10px] font-bold" style={{color:nativeDays.some(d=>(d?.steps??0)>=threshold)?'var(--accent)':'var(--text-muted)'}}>{threshold/1000}K</span>)}</div>
             </button>
 
             {/* Insights */}
@@ -1061,31 +758,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </span>
                 <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
               </div>
-              <svg viewBox="0 0 110 38" className="w-full h-9 overflow-visible">
-                <path
-                  d="M 2 34 C 24 34, 42 32, 62 24 C 78 16, 92 8, 108 5"
-                  fill="none"
-                  stroke="var(--accent-gold)"
-                  strokeOpacity={0.7}
-                  strokeWidth={1.8}
-                />
-                <path
-                  d="M 2 35 C 24 35, 42 34, 62 28"
-                  fill="none"
-                  stroke="var(--accent)"
-                  strokeWidth={2.5}
-                  strokeLinecap="round"
-                />
-                <line
-                  x1={62}
-                  y1={4}
-                  x2={62}
-                  y2={36}
-                  stroke="var(--border-strong)"
-                  strokeWidth={1}
-                />
-                <circle cx={62} cy={28} r={3} fill="var(--accent-gold)" />
-              </svg>
+              <div className="h-9 flex gap-1 items-end" aria-label={tr?'Haftalık adım ölçümleri':'Weekly step measurements'}>{nativeWeek.map((r,i)=><div key={i} className="flex-1 flex items-end h-full">{r?<div className="w-full rounded-t bg-[var(--accent)]" style={{height:Math.max(3,r.steps/Math.max(1,...nativeWeek.map(v=>v?.steps??0))*100)+'%'}}/>:<div className="w-full border border-dashed border-[var(--border-strong)] h-1.5 rounded"/>}</div>)}</div>
+
             </button>
           </section>
 
@@ -1101,12 +775,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <div>
                     <h3 className="font-display font-bold text-base">{t('home.calories')}</h3>
                     <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {totalLoggedCalories > 0
-                        ? t('home.caloriesLogged', {
-                            kcal: formatNum(totalLoggedCalories),
-                            steps: formatNum(stepsToBurnCalories),
-                          })
-                        : t('home.caloriesEmpty')}
+                      {today?.dietaryCalories == null ? noData : formatNum(today.dietaryCalories)+' kcal · Apple Health'}{totalLoggedCalories>0 ? ' · '+formatNum(totalLoggedCalories)+' kcal '+(tr?'manuel':'manual') : ''}
                     </p>
                   </div>
                 </div>
@@ -1120,204 +789,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
               </button>
             </div>
 
-            {/* Heart Rate Card — Synced from Health App */}
-            <div className="surface-card rounded-3xl p-5 space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-                    <Heart className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display font-bold text-base">{t('home.heartRate')}</h3>
-                      {hrPermissionOn && (
-                        <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                          · {healthSourceLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {!hrPermissionOn
-                        ? t('home.hrPermissionOff')
-                        : latestHeartRate
-                        ? t('home.hrLastReading', {
-                            context: translateHrContext(lang, latestHeartRate.context),
-                            time: latestHeartRate.time,
-                          })
-                        : t('home.hrReady')}
-                    </p>
-                  </div>
-                </div>
-                {hrPermissionOn && latestHeartRate && (
-                  <div className="text-end shrink-0">
-                    <p className="font-mono-num text-2xl font-bold text-rose-600 dark:text-rose-400 leading-none">
-                      {latestHeartRate.bpm}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">bpm</p>
-                  </div>
-                )}
-              </div>
-
-              {hrPermissionOn && latestHeartRate && (
-                <div className="rounded-2xl surface-subtle p-3 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)]">
-                    <span>{t('home.hrResting', { bpm: state.healthSync.restingBpm ?? 61 })}</span>
-                    <span>
-                      {t('home.hrRange', {
-                        min: state.healthSync.minBpm ?? 58,
-                        max: state.healthSync.maxBpm ?? 108,
-                      })}
-                    </span>
-                  </div>
-                  <div className="h-8 flex items-end gap-1.5">
-                    {[...state.heartRates.slice(0, 7)].reverse().map((h) => {
-                      const heightPct = Math.max(22, Math.min(100, ((h.bpm - 45) / 110) * 100));
-                      return (
-                        <div
-                          key={h.id}
-                          title={`${h.bpm} bpm · ${h.time}`}
-                          className="flex-1 rounded-full bg-rose-500/75 dark:bg-rose-400/80 transition-all"
-                          style={{ height: `${heightPct}%` }}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                {hrPermissionOn ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => syncFromHealthApp()}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                      <span>{t('home.refreshHealth')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAction('heartRate')}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold transition-colors"
-                    >
-                      {t('home.measureDetail')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => enableHealthMetricAndSync('heart_rate')}
-                    className="col-span-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                  >
-                    {t('home.pullHrHealth')}
-                  </button>
-                )}
-              </div>
+            <div className="surface-card rounded-3xl p-5 space-y-3">
+              <div className="flex items-center gap-3"><Heart className="w-6 h-6 text-rose-500"/><div className="flex-1"><h3 className="font-display font-bold">{t('home.heartRate')}</h3><p className="text-xs text-[var(--text-muted)]">Apple Health · {tr?'bugünkü ortalama':'today’s average'}</p></div><strong>{hr==null?noData:formatNum(hr)+' bpm'}</strong></div>
+              <div className="grid grid-cols-3 gap-2 text-center text-xs surface-subtle rounded-xl p-3"><div>{tr?'Dinlenme':'Resting'}<br/><strong>{val(today?.restingBpm)}</strong></div><div>Min<br/><strong>{val(today?.minBpm)}</strong></div><div>Max<br/><strong>{val(today?.maxBpm)}</strong></div></div>
+              <button onClick={()=>onOpenAction('heartRate')} className="w-full min-h-[44px] rounded-xl surface-subtle font-semibold text-sm">{t('home.measureDetail')}</button>
             </div>
-
-            {/* Sleep Card — Synced from Health App */}
-            <div className="surface-card rounded-3xl p-5 space-y-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-11 h-11 rounded-2xl bg-violet-500/12 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
-                    <Moon className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-display font-bold text-base">{t('home.sleep')}</h3>
-                      {sleepPermissionOn && (
-                        <span className="text-[11px] font-medium text-violet-600 dark:text-violet-400">
-                          · {healthSourceLabel}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      {!sleepPermissionOn
-                        ? t('home.sleepPermissionOff')
-                        : latestSleep
-                        ? `${latestSleep.bedtime} – ${latestSleep.wakeTime} · ${translateSleepQuality(
-                            lang,
-                            latestSleep.quality
-                          )}`
-                        : t('home.sleepReady')}
-                    </p>
-                  </div>
-                </div>
-                {sleepPermissionOn && latestSleep && (
-                  <div className="text-end shrink-0">
-                    <p className="font-mono-num text-2xl font-bold text-violet-600 dark:text-violet-400 leading-none">
-                      {formatNum(latestSleep.hours, 1)}
-                    </p>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-0.5">{t('nav.hours')}</p>
-                  </div>
-                )}
-              </div>
-
-              {sleepPermissionOn && latestSleep && (
-                <div className="rounded-2xl surface-subtle p-3 space-y-2">
-                  <div className="h-2.5 rounded-full overflow-hidden flex gap-0.5">
-                    <div
-                      className="h-full bg-violet-600 dark:bg-violet-400 rounded-s-full"
-                      style={{ width: `${latestSleep.deepPct ?? state.healthSync.deepPct}%` }}
-                      title={t('home.sleepDeep')}
-                    />
-                    <div
-                      className="h-full bg-sky-500 dark:bg-sky-400"
-                      style={{ width: `${latestSleep.remPct ?? state.healthSync.remPct}%` }}
-                      title={t('home.sleepRem')}
-                    />
-                    <div
-                      className="h-full bg-teal-400/75 dark:bg-teal-300/65 rounded-e-full"
-                      style={{ width: `${latestSleep.lightPct ?? state.healthSync.lightPct}%` }}
-                      title={t('home.sleepLight')}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] font-mono-num text-[var(--text-secondary)]">
-                    <span>
-                      {t('home.sleepDeep')} {latestSleep.deepPct ?? state.healthSync.deepPct}%
-                    </span>
-                    <span>
-                      {t('home.sleepRem')} {latestSleep.remPct ?? state.healthSync.remPct}%
-                    </span>
-                    <span>
-                      {t('home.sleepLight')} {latestSleep.lightPct ?? state.healthSync.lightPct}%
-                    </span>
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2">
-                {sleepPermissionOn ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => syncFromHealthApp()}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
-                      <span>{t('home.refreshHealth')}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAction('sleep')}
-                      className="min-h-[42px] rounded-xl surface-subtle hover:bg-[var(--border-hairline)] text-xs font-semibold transition-colors"
-                    >
-                      {t('home.editAdd')}
-                    </button>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => enableHealthMetricAndSync('sleep')}
-                    className="col-span-2 min-h-[44px] rounded-xl text-xs font-semibold transition-colors"
-                    style={{ backgroundColor: 'var(--accent)', color: 'var(--accent-contrast)' }}
-                  >
-                    {t('home.pullSleepHealth')}
-                  </button>
-                )}
-              </div>
+            <div className="surface-card rounded-3xl p-5 space-y-3">
+              <div className="flex items-center gap-3"><Moon className="w-6 h-6 text-violet-500"/><div className="flex-1"><h3 className="font-display font-bold">{t('home.sleep')}</h3><p className="text-xs text-[var(--text-muted)]">Apple Health</p></div><strong>{sleep==null?noData:formatNum(sleep,1)+' '+t('nav.hours')}</strong></div>
+              <p className="text-xs text-[var(--text-muted)]">{today?.sleepStart && today?.sleepEnd ? `${new Date(today.sleepStart).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})} – ${new Date(today.sleepEnd).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit'})}` : noData}</p>
+              <button onClick={()=>onOpenAction('sleep')} className="w-full min-h-[44px] rounded-xl surface-subtle font-semibold text-sm">{t('home.measureDetail')}</button>
             </div>
 
             {/* Weight Loss Plan Card */}

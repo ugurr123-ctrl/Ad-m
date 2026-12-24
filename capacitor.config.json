@@ -3,5 +3,5 @@
   "appName": "StepStamp",
   "webDir": "dist",
   "server": {"iosScheme": "capacitor", "hostname": "localhost"},
-  "ios": {"contentInset": "automatic"}
+  "ios": {"contentInset": "never"}
 }

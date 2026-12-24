@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BB0000000000000000000005 /* StepStampHealthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000005 /* StepStampHealthPlugin.swift */; };
 		BB0000000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000004 /* PrivacyInfo.xcprivacy */; };
 		BB0000000000000000000003 /* StepStampFriendsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000003 /* StepStampFriendsPlugin.swift */; };
 		BB0000000000000000000002 /* StepStampViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000002 /* StepStampViewController.swift */; };
@@ -22,6 +23,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		AA0000000000000000000005 /* StepStampHealthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampHealthPlugin.swift; sourceTree = "<group>"; };
+		AA0000000000000000000006 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		AA0000000000000000000004 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		AA0000000000000000000003 /* StepStampFriendsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampFriendsPlugin.swift; sourceTree = "<group>"; };
 		AA0000000000000000000002 /* StepStampViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepStampViewController.swift; sourceTree = "<group>"; };
@@ -80,6 +83,8 @@
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
 				AA0000000000000000000004 /* PrivacyInfo.xcprivacy */,
+				AA0000000000000000000005 /* StepStampHealthPlugin.swift */,
+				AA0000000000000000000006 /* App.entitlements */,
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
@@ -122,6 +127,9 @@
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
 						ProvisioningStyle = Automatic;
+						SystemCapabilities = {
+							com.apple.HealthKit = { enabled = 1; };
+						};
 					};
 				};
 			};
@@ -172,6 +180,7 @@
 				BB0000000000000000000003 /* StepStampFriendsPlugin.swift in Sources */,
 				BB0000000000000000000002 /* StepStampViewController.swift in Sources */,
 				BB0000000000000000000001 /* StepStampMotionPlugin.swift in Sources */,
+				BB0000000000000000000005 /* StepStampHealthPlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -314,6 +323,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -337,6 +347,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

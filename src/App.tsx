@@ -91,7 +91,7 @@ const AppShell: React.FC = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-transparent text-[var(--text-primary)] flex relative">
+    <div className="step-app-shell min-h-screen bg-transparent text-[var(--text-primary)] flex relative">
       <AmbientBackdrop />
 
       {/* Desktop Left Navigation Rail */}
