@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 35
     environment: stepstamp-appstore-signing
     env:
-      SOURCE_SHA: 'afefaa595596be7f8624f54f9bce981e5e6c682a'
+      SOURCE_SHA: '49b85bd0dab72eeef9138b1f31cfa577c5825d4c'
       BUILD_NUMBER: '2026.12.25'
       BUNDLE_ID: 'com.ugurbilgin.stepstamp'
       WIDGET_ID: 'com.ugurbilgin.stepstamp.widget'
@@ -30,7 +30,7 @@ jobs:
       - name: Checkout exact reviewed source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 'afefaa595596be7f8624f54f9bce981e5e6c682a'
+          ref: '49b85bd0dab72eeef9138b1f31cfa577c5825d4c'
           persist-credentials: false
       - name: Set up Node before any signing credential is imported
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
