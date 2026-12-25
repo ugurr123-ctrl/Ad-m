@@ -10,41 +10,39 @@ concurrency:
 jobs:
   release:
     if: github.repository == 'ugurr123-ctrl/Ad-m' && github.ref == 'refs/heads/release-signing-stepstamp-20261223' && github.event_name == 'push'
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 35
     environment: stepstamp-appstore-signing
     env:
-      SOURCE_SHA: '0438da6f33dabd970d39dc2b0f41bd9e51665fbe'
-      BUILD_NUMBER: ${{ vars.STEPSTAMP_BUILD_NUMBER }}
-      EXPECTED_BUILD_NUMBER: '2026.12.24'
+      SOURCE_SHA: 'afefaa595596be7f8624f54f9bce981e5e6c682a'
+      BUILD_NUMBER: '2026.12.25'
       BUNDLE_ID: 'com.ugurbilgin.stepstamp'
+      WIDGET_ID: 'com.ugurbilgin.stepstamp.widget'
       API_ORIGIN: 'https://stepstamp-31-77-112-232.sslip.io'
       MARKETING_VERSION: '1.0'
       UPLOAD_ENABLED: ${{ vars.STEPSTAMP_ASC_UPLOAD }}
       EXPECTED_TEAM: 'J28MJN754B'
       EXPECTED_CERT_SHA1: '88AE3C278FA29A032B4BDE53E8090C0700E8C37E'
-      EXPECTED_PROFILE_UUID: '6820ee22-28b9-45d8-abae-3156f6c8d610'
+      EXPECTED_APP_PROFILE_UUID: 'c7421bad-6823-4f9a-b697-642d42b211ff'
+      EXPECTED_WIDGET_PROFILE_UUID: 'f86340dc-3e4e-4b58-901c-b43ca0c475ee'
+      APP_GROUP: 'group.com.ugurbilgin.stepstamp'
     steps:
-      - name: Checkout exact reviewed source (not the workflow branch)
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Checkout exact reviewed source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: '0438da6f33dabd970d39dc2b0f41bd9e51665fbe'
+          ref: 'afefaa595596be7f8624f54f9bce981e5e6c682a'
           persist-credentials: false
       - name: Set up Node before any signing credential is imported
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
-      - name: Pin source and check build tooling
+      - name: Check exact source, test and build unsigned app and widget
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
-          test "$BUILD_NUMBER" = "$EXPECTED_BUILD_NUMBER"
-          [[ "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,3}(\.(0|[1-9][0-9]?)){0,2}$ ]]
           test "$(xcodebuild -version | awk 'NR==1 {print $2}' | cut -d. -f1)" -ge 26
           test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
-          grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.ugurbilgin.stepstamp;' ios/App/App.xcodeproj/project.pbxproj
-          grep -q 'TARGETED_DEVICE_FAMILY = "1,2";' ios/App/App.xcodeproj/project.pbxproj
           npm ci --no-audit --no-fund
           npm run lint
           npm test
@@ -53,76 +51,68 @@ jobs:
           import pathlib,re,sys
           p=pathlib.Path('ios/App/App.xcodeproj/project.pbxproj')
           s=p.read_text()
-          s,n=re.subn(r'CURRENT_PROJECT_VERSION = [0-9]+;', f'CURRENT_PROJECT_VERSION = {sys.argv[1]};', s)
-          assert n == 2
+          s,n=re.subn(r'CURRENT_PROJECT_VERSION = [0-9]+;',f'CURRENT_PROJECT_VERSION = {sys.argv[1]};',s)
+          assert n==4
           p.write_text(s)
           PY
           grep -q 'exact: "7.6.11"' ios/App/CapApp-SPM/Package.swift
-          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/stepstamp-source-packages"
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App -clonedSourcePackagesDirPath "$RUNNER_TEMP/stepstamp-source-packages"
           lock="ios/App/App.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
           python3 - "$lock" <<'PY'
           import json,pathlib,sys
           lock=json.loads(pathlib.Path(sys.argv[1]).read_text())
           assert [(p['identity'],p['state']['version']) for p in lock['pins']]==[('capacitor-swift-pm','7.6.11')]
           PY
-      - name: Import scoped distribution credentials, validate exact profile and export (no upload)
+          plutil -lint ios/App/App/Info.plist ios/App/App/PrivacyInfo.xcprivacy ios/App/StepStampWidget/Info.plist ios/App/StepStampWidget/PrivacyInfo.xcprivacy
+          for f in ios/App/App/*.lproj/InfoPlist.strings; do plutil -lint "$f"; done
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -clonedSourcePackagesDirPath "$RUNNER_TEMP/stepstamp-source-packages" -derivedDataPath "$RUNNER_TEMP/stepstamp-unsigned" -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build > "$RUNNER_TEMP/stepstamp-unsigned.log" 2>&1 || { tail -120 "$RUNNER_TEMP/stepstamp-unsigned.log"; exit 1; }
+          test -d "$RUNNER_TEMP/stepstamp-unsigned/Build/Products/Release-iphoneos/App.app/PlugIns/StepStampWidget.appex"
+      - name: Import scoped distribution credentials and verify signed app plus widget
         id: signed
         shell: bash
         env:
           P12_B64: ${{ secrets.APPLE_DISTRIBUTION_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_P12_PASSWORD }}
-          PROFILE_B64: ${{ secrets.STEPSTAMP_APPSTORE_MOBILEPROVISION_BASE64 }}
+          APP_PROFILE_B64: ${{ secrets.STEPSTAMP_APPSTORE_PROFILE_20261225_BASE64 }}
+          WIDGET_PROFILE_B64: ${{ secrets.STEPSTAMP_WIDGET_APPSTORE_PROFILE_20261225_BASE64 }}
         run: |
           set -euo pipefail
           umask 077
-          test -n "$P12_B64" && test -n "$P12_PASSWORD" && test -n "$PROFILE_B64"
+          test -n "$P12_B64" && test -n "$P12_PASSWORD" && test -n "$APP_PROFILE_B64" && test -n "$WIDGET_PROFILE_B64"
           d="$(mktemp -d "$RUNNER_TEMP/ss-sign.XXXXXXXX")"
           keychain="$d/signing.keychain-db"
           keypass="$(openssl rand -hex 32)"
           echo "::add-mask::$keypass"
-          profile_dest=""
-          profile_legacy=""
+          modern="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          legacy="$HOME/Library/MobileDevice/Provisioning Profiles"
+          installed=()
           cleanup() {
             security delete-keychain "$keychain" >/dev/null 2>&1 || true
-            if [[ -n "$profile_dest" ]]; then rm -f -- "$profile_dest"; fi
-            if [[ -n "$profile_legacy" ]]; then rm -f -- "$profile_legacy"; fi
-            case "$d" in "$RUNNER_TEMP"/ss-sign.*) rm -rf -- "$d";; *) exit 1;; esac
+            for profile in "${installed[@]+"${installed[@]}"}"; do rm -f -- "$profile"; done
+            case "$d" in "$RUNNER_TEMP/ss-sign."*) rm -rf -- "$d";; *) exit 1;; esac
           }
           trap cleanup EXIT
           printf '%s' "$P12_B64" | base64 -D > "$d/distribution.p12"
-          printf '%s' "$PROFILE_B64" | base64 -D > "$d/profile.mobileprovision"
-          unset P12_B64 PROFILE_B64
-          security cms -D -i "$d/profile.mobileprovision" -o "$d/profile.plist"
-          # Assert this is a valid App Store profile for this exact app,
-          # and not an ad hoc, development, enterprise or wildcard profile.
-          python3 - "$d" "$BUNDLE_ID" <<'PY'
-          import datetime, hashlib, pathlib, plistlib, re, sys
-          d=pathlib.Path(sys.argv[1]); bundle=sys.argv[2]
-          p=plistlib.loads((d/'profile.plist').read_bytes()); e=p['Entitlements']
-          team,=p['TeamIdentifier']; prefix,=p['ApplicationIdentifierPrefix']
-          assert re.fullmatch(r'[A-Z0-9]{10}',team)
-          assert re.fullmatch(r'[A-Z0-9]{10}',prefix)
-          assert e['com.apple.developer.team-identifier']==team
-          assert e['application-identifier']==prefix+'.'+bundle
-          assert e.get('get-task-allow') is False
-          assert e.get('beta-reports-active') is True
-          assert 'ProvisionedDevices' not in p and not p.get('ProvisionsAllDevices',False)
-          assert 'iOS' in p.get('Platform',[])
-          expiry=p['ExpirationDate'].replace(tzinfo=datetime.timezone.utc)
-          assert expiry>datetime.datetime.now(datetime.timezone.utc)
-          ident=p['UUID']; assert re.fullmatch(r'[0-9A-Fa-f-]{36}',ident)
-          cert,=p['DeveloperCertificates']
-          fingerprint=hashlib.sha1(cert).hexdigest().upper()
-          # Non-secret identity information remains in protected temporary files.
-          (d/'team').write_text(team); (d/'uuid').write_text(ident)
-          (d/'prefix').write_text(prefix); (d/'cert-sha1').write_text(fingerprint)
+          printf '%s' "$APP_PROFILE_B64" | base64 -D > "$d/app.mobileprovision"
+          printf '%s' "$WIDGET_PROFILE_B64" | base64 -D > "$d/widget.mobileprovision"
+          unset P12_B64 APP_PROFILE_B64 WIDGET_PROFILE_B64
+          security cms -D -i "$d/app.mobileprovision" -o "$d/app.plist"
+          security cms -D -i "$d/widget.mobileprovision" -o "$d/widget.plist"
+          python3 - "$d" <<'PY'
+          import datetime,hashlib,os,pathlib,plistlib,sys
+          d=pathlib.Path(sys.argv[1])
+          for name,bundle,uuid in [('app',os.environ['BUNDLE_ID'],os.environ['EXPECTED_APP_PROFILE_UUID']),('widget',os.environ['WIDGET_ID'],os.environ['EXPECTED_WIDGET_PROFILE_UUID'])]:
+              p=plistlib.loads((d/(name+'.plist')).read_bytes()); e=p['Entitlements']
+              team,=p['TeamIdentifier']; prefix,=p['ApplicationIdentifierPrefix']; cert,=p['DeveloperCertificates']
+              assert team==prefix==os.environ['EXPECTED_TEAM']
+              assert e['com.apple.developer.team-identifier']==team and e['application-identifier']==prefix+'.'+bundle
+              assert p['UUID'].lower()==uuid and hashlib.sha1(cert).hexdigest().upper()==os.environ['EXPECTED_CERT_SHA1']
+              assert e.get('get-task-allow') is False and e.get('beta-reports-active') is True
+              assert 'ProvisionedDevices' not in p and not p.get('ProvisionsAllDevices',False)
+              assert 'iOS' in p.get('Platform',[]) and p['ExpirationDate'].replace(tzinfo=datetime.timezone.utc)>datetime.datetime.now(datetime.timezone.utc)
+              assert os.environ['APP_GROUP'] in e.get('com.apple.security.application-groups',[])
+              assert bool(e.get('com.apple.developer.healthkit'))==(name=='app')
           PY
-          team="$(cat "$d/team")"; uuid="$(cat "$d/uuid")"; cert_sha1="$(cat "$d/cert-sha1")"
-          test "$team" = "$EXPECTED_TEAM"
-          test "$(printf '%s' "$uuid" | tr '[:upper:]' '[:lower:]')" = "$EXPECTED_PROFILE_UUID"
-          test "$cert_sha1" = "$EXPECTED_CERT_SHA1"
-          # Use a temporary, runner-only keychain. Passwords are never logged.
           security create-keychain -p "$keypass" "$keychain"
           security set-keychain-settings -lut 3600 "$keychain"
           security unlock-keychain -p "$keypass" "$keychain"
@@ -131,103 +121,83 @@ jobs:
           rm -f "$d/distribution.p12"
           security set-key-partition-list -S apple-tool:,apple: -s -k "$keypass" "$keychain" >/dev/null
           security list-keychains -d user -s "$keychain"
-          identities="$(security find-identity -v -p codesigning "$keychain")"
-          grep -Eq "$cert_sha1.*(Apple Distribution:|iPhone Distribution:)" <<< "$identities"
-          unset identities
-          # Xcode 26 and legacy lookup paths. Never overwrite an existing profile.
-          modern="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          legacy="$HOME/Library/MobileDevice/Provisioning Profiles"
+          security find-identity -v -p codesigning "$keychain" | grep -q "$EXPECTED_CERT_SHA1"
           mkdir -p "$modern" "$legacy"
-          test ! -e "$modern/$uuid.mobileprovision"
-          test ! -e "$legacy/$uuid.mobileprovision"
-          profile_dest="$modern/$uuid.mobileprovision"
-          profile_legacy="$legacy/$uuid.mobileprovision"
-          install -m 600 "$d/profile.mobileprovision" "$profile_dest"
-          install -m 600 "$d/profile.mobileprovision" "$profile_legacy"
-          # Set manual signing ONLY on the two app target configurations. Never
-          # propagate a provisioning profile to Capacitor/Swift package targets.
-          python3 - "$team" "$uuid" "$cert_sha1" <<'PY'
-          import pathlib,re,sys
-          team,uuid,cert=sys.argv[1:]
-          p=pathlib.Path('ios/App/App.xcodeproj/project.pbxproj')
-          s=p.read_text()
-          assert len(re.findall(r'PRODUCT_BUNDLE_IDENTIFIER = com\.ugurbilgin\.stepstamp;',s))==2
-          assert len(re.findall(r'CODE_SIGN_STYLE = Automatic;',s))==2
+          for pair in "app:$EXPECTED_APP_PROFILE_UUID" "widget:$EXPECTED_WIDGET_PROFILE_UUID"; do
+            name="${pair%%:*}"; uuid="${pair#*:}"
+            for dir in "$modern" "$legacy"; do
+              dest="$dir/$uuid.mobileprovision"; test ! -e "$dest"
+              install -m 600 "$d/$name.mobileprovision" "$dest"
+              installed+=("$dest")
+            done
+          done
+          python3 - <<'PY'
+          import os,pathlib,re
+          p=pathlib.Path('ios/App/App.xcodeproj/project.pbxproj'); s=p.read_text()
           assert 'PROVISIONING_PROFILE_SPECIFIER =' not in s and 'DEVELOPMENT_TEAM =' not in s
-          s=s.replace('CODE_SIGN_STYLE = Automatic;',
-            'CODE_SIGN_STYLE = Manual;\n\t\t\t\tDEVELOPMENT_TEAM = '+team+';\n'
-            '\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "'+uuid+'";\n'
-            '\t\t\t\tCODE_SIGN_IDENTITY = "'+cert+'";')
+          team=os.environ['EXPECTED_TEAM']; cert=os.environ['EXPECTED_CERT_SHA1']
+          count=[0,0]
+          pattern=r'buildSettings = \{.*?\};'
+          def config(m):
+              text=m.group()
+              for idx,(bundle,profile) in enumerate([(os.environ['BUNDLE_ID'],os.environ['EXPECTED_APP_PROFILE_UUID']),(os.environ['WIDGET_ID'],os.environ['EXPECTED_WIDGET_PROFILE_UUID'])]):
+                  if 'PRODUCT_BUNDLE_IDENTIFIER = '+bundle+';' in text:
+                      assert text.count('CODE_SIGN_STYLE = Automatic;')==1
+                      count[idx]+=1
+                      text=text.replace('CODE_SIGN_STYLE = Automatic;',f'CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = {team}; PROVISIONING_PROFILE_SPECIFIER = "{profile}"; CODE_SIGN_IDENTITY = "{cert}";')
+                      return text
+              return text
+          s=re.sub(pattern,config,s,flags=re.S)
+          assert count==[2,2],count
           p.write_text(s)
           PY
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$d/StepStamp.xcarchive" \
-            -clonedSourcePackagesDirPath "$RUNNER_TEMP/stepstamp-source-packages" \
-            -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates \
-            STEPSTAMP_API_ORIGIN="$API_ORIGIN" archive
-          # Verify notices were included in the signed archive before exporting it.
-          python3 - "$d/StepStamp.xcarchive" <<'PY'
-          import pathlib,plistlib,sys
-          archive=pathlib.Path(sys.argv[1])
-          app,=archive.glob('Products/Applications/*.app')
-          packaged=app/'public'
-          source=pathlib.Path('public-runtime')
-          files=list((source/'licenses').glob('*.txt'))+list((source/'fonts').glob('*-OFL.txt'))
-          assert len(files)==13
-          for notice in files:
-              assert notice.read_bytes()==(packaged/notice.relative_to(source)).read_bytes(), notice.name
-          assert plistlib.loads((app/'Info.plist').read_bytes())['ITSAppUsesNonExemptEncryption'] is False
-          print('Signed archive contains all 13 verified third-party notices.')
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath "$d/StepStamp.xcarchive" -clonedSourcePackagesDirPath "$RUNNER_TEMP/stepstamp-source-packages" -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile -skipPackageUpdates STEPSTAMP_API_ORIGIN="$API_ORIGIN" archive
+          python3 - "$d" <<'PY'
+          import os,pathlib,plistlib,sys
+          d=pathlib.Path(sys.argv[1])
+          opt={'method':'app-store-connect','destination':'export','signingStyle':'manual','teamID':os.environ['EXPECTED_TEAM'],'signingCertificate':os.environ['EXPECTED_CERT_SHA1'],'provisioningProfiles':{os.environ['BUNDLE_ID']:os.environ['EXPECTED_APP_PROFILE_UUID'],os.environ['WIDGET_ID']:os.environ['EXPECTED_WIDGET_PROFILE_UUID']},'manageAppVersionAndBuildNumber':False,'uploadSymbols':False,'stripSwiftSymbols':True}
+          (d/'ExportOptions.plist').write_bytes(plistlib.dumps(opt))
           PY
-          # Export only. No Apple account/API token and no -allowProvisioningUpdates.
-          python3 - "$d" "$team" "$uuid" "$cert_sha1" "$BUNDLE_ID" <<'PY'
-          import pathlib,plistlib,sys
-          d=pathlib.Path(sys.argv[1]); team,uuid,cert,bundle=sys.argv[2:]
-          options={'method':'app-store-connect','destination':'export','signingStyle':'manual',
-            'teamID':team,'signingCertificate':cert,'provisioningProfiles':{bundle:uuid},
-            'manageAppVersionAndBuildNumber':False,'uploadSymbols':False,'stripSwiftSymbols':True}
-          (d/'ExportOptions.plist').write_bytes(plistlib.dumps(options))
-          PY
-          xcodebuild -exportArchive -archivePath "$d/StepStamp.xcarchive" \
-            -exportPath "$d/export" -exportOptionsPlist "$d/ExportOptions.plist"
-          # Validate exported device binary, identity, build, API origin, signature,
-          # embedded profile and device-build metadata without printing credentials.
+          xcodebuild -exportArchive -archivePath "$d/StepStamp.xcarchive" -exportPath "$d/export" -exportOptionsPlist "$d/ExportOptions.plist"
           shopt -s nullglob
           ipas=("$d/export/"*.ipa); test "${#ipas[@]}" = 1
           ditto -x -k "${ipas[0]}" "$d/ipa"
           apps=("$d/ipa/Payload/"*.app); test "${#apps[@]}" = 1
-          app="${apps[0]}"
+          app="${apps[0]}"; widget="$app/PlugIns/StepStampWidget.appex"
+          test -d "$widget"
           codesign --verify --deep --strict "$app"
-          codesign -d --entitlements :- "$app" > "$d/signed-entitlements.plist" 2>/dev/null
-          security cms -D -i "$app/embedded.mobileprovision" -o "$d/embedded.plist"
-          python3 - "$d" "$app" "$BUNDLE_ID" "$BUILD_NUMBER" "$MARKETING_VERSION" "$API_ORIGIN" <<'PY'
-          import pathlib,plistlib,sys
-          d,app=map(pathlib.Path,sys.argv[1:3]); bundle,build,version,origin=sys.argv[3:]
+          codesign --verify --strict "$widget"
+          for name in app widget; do
+            path="$app"; [[ "$name" == widget ]] && path="$widget"
+            codesign -d --entitlements :- "$path" > "$d/signed-$name.plist" 2>/dev/null
+            security cms -D -i "$path/embedded.mobileprovision" -o "$d/embedded-$name.plist"
+          done
+          python3 - "$d" "$app" "$widget" <<'PY'
+          import os,pathlib,plistlib,sys
+          d,app,widget=map(pathlib.Path,sys.argv[1:])
+          for name,path,bundle,uuid in [('app',app,os.environ['BUNDLE_ID'],os.environ['EXPECTED_APP_PROFILE_UUID']),('widget',widget,os.environ['WIDGET_ID'],os.environ['EXPECTED_WIDGET_PROFILE_UUID'])]:
+              p=plistlib.loads((path/'Info.plist').read_bytes()); e=plistlib.loads((d/('signed-'+name+'.plist')).read_bytes()); embedded=plistlib.loads((d/('embedded-'+name+'.plist')).read_bytes())
+              assert p['CFBundleIdentifier']==bundle and p['CFBundleVersion']==os.environ['BUILD_NUMBER'] and p['CFBundleShortVersionString']==os.environ['MARKETING_VERSION']
+              assert e.get('get-task-allow',False) is False and e['application-identifier']==os.environ['EXPECTED_TEAM']+'.'+bundle
+              assert e['com.apple.developer.team-identifier']==os.environ['EXPECTED_TEAM']
+              assert embedded['UUID'].lower()==uuid
+              assert os.environ['APP_GROUP'] in e.get('com.apple.security.application-groups',[])
+              assert bool(e.get('com.apple.developer.healthkit'))==(name=='app')
+              assert (path/'PrivacyInfo.xcprivacy').is_file()
+              if name=='widget': assert p['NSExtension']['NSExtensionPointIdentifier']=='com.apple.widgetkit-extension'
           p=plistlib.loads((app/'Info.plist').read_bytes())
-          e=plistlib.loads((d/'signed-entitlements.plist').read_bytes())
-          embedded=plistlib.loads((d/'embedded.plist').read_bytes())
-          assert p['CFBundleIdentifier']==bundle and p['CFBundleVersion']==build
-          assert p['CFBundleShortVersionString']==version and p['StepStampAPIOrigin']==origin
-          assert sorted(p['UIDeviceFamily'])==[1,2] and 'iPhoneOS' in p['CFBundleSupportedPlatforms']
-          assert e.get('get-task-allow',False) is False
-          assert e['application-identifier']==(d/'prefix').read_text()+'.'+bundle
-          assert e['com.apple.developer.team-identifier']==(d/'team').read_text()
-          assert embedded['UUID']==(d/'uuid').read_text()
-          assert embedded['Entitlements']['application-identifier']==e['application-identifier']
-          assert (app/'PrivacyInfo.xcprivacy').is_file(), 'No main privacy manifest'
-          assert p['ITSAppUsesNonExemptEncryption'] is False
+          assert p['StepStampAPIOrigin']==os.environ['API_ORIGIN'] and p['ITSAppUsesNonExemptEncryption'] is False and sorted(p['UIDeviceFamily'])==[1,2]
           source=pathlib.Path('public-runtime')
           files=list((source/'licenses').glob('*.txt'))+list((source/'fonts').glob('*-OFL.txt'))
           assert len(files)==13
-          for notice in files:
-              assert notice.read_bytes()==(app/'public'/notice.relative_to(source)).read_bytes(), notice.name
-          print('Verified all 13 third-party notices in the exported IPA.')
-          for locale in 'ar de en es fr it ru tr'.split():
-              assert (app/(locale+'.lproj')/'InfoPlist.strings').is_file(), locale
+          for notice in files: assert notice.read_bytes()==(app/'public'/notice.relative_to(source)).read_bytes(),notice.name
+          for locale in 'ar de en es fr it ru tr'.split(): assert (app/(locale+'.lproj')/'InfoPlist.strings').is_file(),locale
+          print('Verified app, widget, matching versions, entitlements, licenses and permission localizations.')
           PY
-          exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")"
-          test "$(lipo -archs "$app/$exe")" = 'arm64'
-          # Public repo: never publish even a signed IPA to Actions artifact storage.
+          for path in "$app" "$widget"; do
+            exe="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$path/Info.plist")"
+            test "$(lipo -archs "$path/$exe")" = arm64
+          done
           digest="$(shasum -a 256 "${ipas[0]}" | cut -d' ' -f1)"
           printf 'SIGNED IPA VALIDATED SHA256=%s\n' "$digest"
           if [[ "$UPLOAD_ENABLED" = true ]]; then
