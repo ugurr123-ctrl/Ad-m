@@ -39,3 +39,12 @@ test('StoreKit, notification, widget and support bridges are registered and embe
  }
  assert.match(read('ios/App/App/StepStampSupportPlugin.swift'),/MFMailComposeViewController/);
 });
+test('every registered native Capacitor bridge declares the exact non-optional method array type',()=>{
+ const registration=read('ios/App/App/StepStampViewController.swift');
+ const names=[...registration.matchAll(/registerPluginInstance\((\w+)\(\)\)/g)].map(m=>m[1]);
+ assert.equal(names.length,8);
+ for(const name of names) {
+   const plugin=read('ios/App/App/'+name+'.swift');
+   assert.match(plugin,/public let pluginMethods:\s*\[CAPPluginMethod\]\s*=\s*\[/,name);
+ }
+});

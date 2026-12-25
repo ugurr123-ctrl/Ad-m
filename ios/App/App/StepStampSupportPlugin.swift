@@ -7,7 +7,7 @@ import Capacitor
 public class StepStampSupportPlugin: CAPPlugin, CAPBridgedPlugin, MFMailComposeViewControllerDelegate {
     public let identifier = "StepStampSupportPlugin"
     public let jsName = "StepStampSupport"
-    public let pluginMethods = [CAPPluginMethod(name: "compose", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "compose", returnType: CAPPluginReturnPromise)]
     private var pending: CAPPluginCall?
     // Configured support mailbox; never auto-attach account, health or location data.
     private let mailbox = "partyboxsup@gmail.com"

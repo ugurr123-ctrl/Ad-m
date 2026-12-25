@@ -9,7 +9,7 @@ import Capacitor
 public class StepStampStoryPlugin: CAPPlugin, CAPBridgedPlugin, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     public let identifier = "StepStampStoryPlugin"
     public let jsName = "StepStampStory"
-    public let pluginMethods = [
+    public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "capture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "savePhoto", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "sharePhoto", returnType: CAPPluginReturnPromise)
