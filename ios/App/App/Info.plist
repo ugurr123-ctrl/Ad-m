@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
@@ -52,7 +54,7 @@
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>StepStamp records your route during a workout you start.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Take workout photos with your route and distance overlay.</string>
+	<string>Take a photo for your workout story.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose a photo for your workout story.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

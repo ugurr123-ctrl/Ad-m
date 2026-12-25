@@ -1,0 +1,6 @@
+"NSMotionUsageDescription" = "StepStamp reads your iPhone step count to show your activity on this device.";
+"NSLocationWhenInUseUsageDescription" = "StepStamp records your route during a workout you start.";
+"NSCameraUsageDescription" = "Take a photo for your workout story.";
+"NSPhotoLibraryUsageDescription" = "Choose a photo for your workout story.";
+"NSPhotoLibraryAddUsageDescription" = "Save your workout story image if you choose to export it.";
+"NSHealthShareUsageDescription" = "StepStamp reads the activity, workouts, heart rate, sleep and body measurements you allow from Apple Health. It does not write to Apple Health.";

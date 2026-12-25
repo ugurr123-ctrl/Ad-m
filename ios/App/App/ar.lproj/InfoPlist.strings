@@ -1,0 +1,6 @@
+"NSMotionUsageDescription" = "يقرأ StepStamp عدد خطواتك على iPhone لعرض نشاطك على هذا الجهاز.";
+"NSLocationWhenInUseUsageDescription" = "يسجّل StepStamp مسارك أثناء تمرين تبدأه بنفسك.";
+"NSCameraUsageDescription" = "التقط صورة لقصة تمرينك.";
+"NSPhotoLibraryUsageDescription" = "اختر صورة لإضافتها إلى قصة تمرينك.";
+"NSPhotoLibraryAddUsageDescription" = "احفظ صورة قصة تمرينك إذا اخترت تصديرها.";
+"NSHealthShareUsageDescription" = "يقرأ StepStamp بيانات النشاط والتمارين ومعدل ضربات القلب والنوم وقياسات الجسم التي تسمح بها من Apple Health، ولا يكتب بيانات فيه.";

@@ -1,0 +1,6 @@
+"NSMotionUsageDescription" = "StepStamp считывает число шагов с iPhone, чтобы показать вашу активность на этом устройстве.";
+"NSLocationWhenInUseUsageDescription" = "StepStamp записывает маршрут во время тренировки, которую вы запускаете.";
+"NSCameraUsageDescription" = "Сделайте фото для истории тренировки.";
+"NSPhotoLibraryUsageDescription" = "Выберите фотографию для истории тренировки.";
+"NSPhotoLibraryAddUsageDescription" = "Сохраните изображение истории тренировки, если захотите его экспортировать.";
+"NSHealthShareUsageDescription" = "StepStamp считывает разрешённые данные активности, тренировок, пульса, сна и измерений тела из Apple Health. Приложение не записывает данные в Apple Health.";
